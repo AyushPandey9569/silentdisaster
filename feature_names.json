@@ -1,0 +1,1 @@
+["ndvi_anomaly", "lag_1", "lag_2", "lag_3", "lag_4", "lag_5", "lag_6", "rolling_mean_3", "rolling_mean_6", "rolling_std_3", "month", "season", "trend_6m", "acceleration", "cumulative_stress", "volatility_3m"]

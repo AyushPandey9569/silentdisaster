@@ -1,0 +1,51 @@
+{
+  "model_type": "XGBoost",
+  "features": [
+    "ndvi_anomaly",
+    "lag_1",
+    "lag_2",
+    "lag_3",
+    "lag_4",
+    "lag_5",
+    "lag_6",
+    "rolling_mean_3",
+    "rolling_mean_6",
+    "rolling_std_3",
+    "month",
+    "season",
+    "trend_6m",
+    "acceleration",
+    "cumulative_stress",
+    "volatility_3m"
+  ],
+  "performance": {
+    "f1_score": 0.545,
+    "roc_auc": 0.836,
+    "threshold": 0.5
+  },
+  "alert_thresholds": {
+    "watch": 0.3,
+    "warning": 0.6,
+    "emergency": 0.8
+  },
+  "backtest": [
+    {
+      "name": "Horn of Africa 2022",
+      "risk_at_detection": 0.98,
+      "detected": true,
+      "lead_weeks": 8
+    },
+    {
+      "name": "Horn of Africa 2017",
+      "risk_at_detection": 0.994,
+      "detected": true,
+      "lead_weeks": 8
+    },
+    {
+      "name": "Maharashtra 2019",
+      "risk_at_detection": 0.87,
+      "detected": true,
+      "lead_weeks": 6
+    }
+  ]
+}
