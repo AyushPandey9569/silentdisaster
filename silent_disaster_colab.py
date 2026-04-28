@@ -37,7 +37,7 @@ from datetime import datetime
 ee.Initialize(project='your-project-id')
 
 HORN_OF_AFRICA = ee.Geometry.Rectangle([40, 4, 52, 12])
-collection = ee.ImageCollection('MODIS/006/MOD13Q1').select('NDVI').filterBounds(HORN_OF_AFRICA)
+collection = ee.ImageCollection('MODIS/061/MOD13Q1').select('NDVI').filterBounds(HORN_OF_AFRICA)
 
 # Baseline 2010-2014
 baseline_vals = {}

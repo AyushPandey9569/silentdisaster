@@ -1,0 +1,35 @@
+# Credentials & secrets - NEVER commit
+gee_creds.json
+.env
+*.key
+service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Local server logs
+uvicorn.*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Models & data
+*.pkl
+*.joblib
+silent_disaster_model.pkl

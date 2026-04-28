@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SilentDisaster v4 — GEE Timelapse</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --bg:#060810;--surface:#0a0e1a;--raised:#0f1525;--panel:#131b2e;
+  --rim:#1a2540;--line:#1f2e50;--fg:#c8d8f0;--dim:#5a6f9a;--hint:#2d3d62;
+  --red:#ff3b3b;--orange:#ff8c00;--yellow:#f5c518;--green:#00d084;
+  --blue:#2d7cff;--violet:#7c5cff;--cyan:#00c8e0;
+  --mono:'IBM Plex Mono',monospace;--sans:'Syne',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--sans);overflow-x:hidden;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.05) 3px,rgba(0,0,0,.05) 4px);pointer-events:none;z-index:9999}
+
+/* NAV */
+nav{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:56px;background:var(--surface);border-bottom:1px solid var(--rim);position:sticky;top:0;z-index:600;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.pulse-ring{width:30px;height:30px;position:relative;flex-shrink:0}
+.pulse-ring::before,.pulse-ring::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--red);animation:sonar 2s ease-out infinite}
+.pulse-ring::after{animation-delay:1s}
+.pulse-dot{position:absolute;inset:50%;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red)}
+@keyframes sonar{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.8);opacity:0}}
+.brand h1{font-size:.95rem;font-weight:700;color:#fff}
+.brand p{font-size:.57rem;color:var(--dim);font-family:var(--mono);margin-top:1px}
+.nav-tabs{display:flex;gap:3px}
+.tab{background:none;border:1px solid transparent;color:var(--dim);font-family:var(--sans);font-size:.7rem;font-weight:600;padding:5px 12px;border-radius:6px;cursor:pointer;transition:all .15s;letter-spacing:.04em;text-transform:uppercase}
+.tab:hover{color:var(--fg);border-color:var(--rim)}
+.tab.active{color:var(--cyan);border-color:rgba(0,200,224,.3);background:rgba(0,200,224,.06)}
+.nav-right{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.badge{font-size:.56rem;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:.08em;text-transform:uppercase;font-family:var(--mono)}
+.bl{background:rgba(255,59,59,.15);color:#ff8a8a;border:1px solid rgba(255,59,59,.3)}
+.be{background:rgba(45,124,255,.1);color:#7eb0ff;border:1px solid rgba(45,124,255,.22)}
+.bw{background:rgba(0,200,224,.1);color:#7ee8f8;border:1px solid rgba(0,200,224,.22)}
+.ba{background:rgba(124,92,255,.12);color:#b09cff;border:1px solid rgba(124,92,255,.25)}
+#nav-clock{font-size:.59rem;color:var(--dim);font-family:var(--mono);background:var(--raised);padding:3px 8px;border-radius:4px;border:1px solid var(--rim)}
+.ee-pill{display:flex;align-items:center;gap:5px;font-size:.58rem;font-family:var(--mono);padding:3px 9px;border-radius:4px;border:1px solid var(--hint);color:var(--dim)}
+.ee-dot{width:6px;height:6px;border-radius:50%;background:var(--dim);transition:background .3s,box-shadow .3s}
+.ee-dot.ok{background:var(--green);box-shadow:0 0 7px var(--green)}
+.ee-dot.err{background:var(--red)}
+.ee-dot.spin{background:var(--yellow);animation:blink .9s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* LAYOUT */
+.wrap{max-width:1700px;margin:0 auto;padding:16px 20px}
+.view{display:none}.view.active{display:block}
+.row{display:grid;gap:13px;margin-bottom:13px}
+.c4{grid-template-columns:repeat(4,1fr)}.c3{grid-template-columns:repeat(3,1fr)}.c2{grid-template-columns:1fr 1fr}.c21{grid-template-columns:2fr 1fr}
+.card{background:var(--surface);border:1px solid var(--rim);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;inset:0;border-radius:10px;background:linear-gradient(135deg,rgba(255,255,255,.015),transparent 60%);pointer-events:none}
+.ct{font-size:.58rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:12px;font-family:var(--mono);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.sn{font-size:2.4rem;font-weight:800;line-height:1;letter-spacing:-.04em;font-family:var(--mono)}
+.ss{font-size:.67rem;color:var(--dim);margin-top:6px;display:flex;align-items:center;gap:6px;font-family:var(--mono)}
+.dk{font-size:.6rem;padding:2px 6px;border-radius:3px;font-weight:700;font-family:var(--mono)}
+.du{background:rgba(255,59,59,.14);color:#ff8a8a}.dg{background:rgba(0,208,132,.1);color:#5dffb5}
+
+/* ALERT BANNER */
+.abanner{background:linear-gradient(135deg,rgba(255,59,59,.08),rgba(130,0,0,.1));border:1px solid rgba(255,59,59,.35);border-radius:12px;padding:16px 22px;margin-bottom:14px;display:flex;align-items:center;gap:16px;overflow:hidden;position:relative}
+.abanner::after{content:'';position:absolute;right:-50px;top:-50px;width:180px;height:180px;background:radial-gradient(circle,rgba(255,59,59,.12),transparent 70%);pointer-events:none}
+.ascore{font-size:3.6rem;font-weight:800;color:var(--red);line-height:1;text-shadow:0 0 40px rgba(255,59,59,.5);flex-shrink:0;font-family:var(--mono)}
+.ameta{flex:1}
+.albl{font-size:.59rem;color:#ff8a8a;letter-spacing:.1em;text-transform:uppercase;font-family:var(--mono);margin-bottom:4px}
+.areg{font-size:1.15rem;font-weight:700;color:#fff;margin-bottom:3px}
+.atag{display:inline-flex;align-items:center;gap:4px;background:rgba(255,59,59,.15);border:1px solid rgba(255,59,59,.3);color:#ff8a8a;padding:2px 10px;border-radius:4px;font-size:.61rem;font-weight:700;letter-spacing:.06em;font-family:var(--mono);margin-bottom:6px}
+.aact{font-size:.78rem;font-weight:600;color:var(--yellow);margin-bottom:4px}
+.ains{font-size:.7rem;color:#fca5a5;line-height:1.6;border-left:2px solid rgba(255,59,59,.4);padding-left:10px;max-width:460px}
+.astats{display:flex;flex-direction:column;gap:9px;flex-shrink:0;text-align:right}
+.asv{font-size:1.4rem;font-weight:700;font-family:var(--mono)}
+.asl{font-size:.56rem;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;font-family:var(--mono)}
+
+/* ─── GEE TIMELAPSE MAP ─── */
+#gee-map-wrap{position:relative;border-radius:8px;overflow:hidden}
+#map{height:440px;border-radius:8px;z-index:1}
+.leaflet-container{background:#060810!important}
+
+/* Timelapse panel - overlaid on map bottom */
+.tl-panel{position:absolute;bottom:0;left:0;right:0;z-index:500;background:linear-gradient(transparent,rgba(6,8,16,.96));padding:16px 18px 14px;backdrop-filter:blur(2px)}
+.tl-year-display{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tl-year{font-size:2.2rem;font-weight:800;font-family:var(--mono);color:var(--cyan);text-shadow:0 0 20px rgba(0,200,224,.4);line-height:1}
+.tl-layer-name{font-size:.65rem;font-family:var(--mono);color:var(--dim);text-align:right}
+.tl-layer-badge{font-size:.72rem;font-weight:700;color:var(--cyan);font-family:var(--mono)}
+.tl-controls{display:flex;align-items:center;gap:10px}
+.tl-play{background:var(--cyan);color:#060810;border:none;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;transition:all .15s;box-shadow:0 0 14px rgba(0,200,224,.3)}
+.tl-play:hover{background:#00e0f8;box-shadow:0 0 20px rgba(0,200,224,.5)}
+.tl-slider{flex:1;accent-color:var(--cyan);cursor:pointer;height:4px}
+.tl-speed{background:var(--raised);border:1px solid var(--rim);color:var(--fg);padding:4px 8px;border-radius:5px;font-family:var(--mono);font-size:.62rem;outline:none;cursor:pointer}
+.tl-year-labels{display:flex;justify-content:space-between;font-size:.57rem;color:var(--hint);font-family:var(--mono);margin-top:5px;padding:0 2px}
+.tl-year-tick{cursor:pointer;transition:color .15s;padding:2px 0}
+.tl-year-tick:hover{color:var(--cyan)}
+.tl-year-tick.active{color:var(--cyan);font-weight:700}
+
+/* Map layer switcher - top right */
+.map-layers{position:absolute;top:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:5px}
+.ml-btn{background:rgba(6,8,16,.88);border:1px solid var(--rim);color:var(--dim);padding:5px 11px;border-radius:6px;font-size:.61rem;font-family:var(--mono);cursor:pointer;transition:all .15s;backdrop-filter:blur(6px);white-space:nowrap;font-weight:600}
+.ml-btn:hover{color:var(--fg);border-color:var(--line)}
+.ml-btn.active{color:var(--cyan);border-color:rgba(0,200,224,.4);background:rgba(0,200,224,.07)}
+
+/* EE status top left */
+.map-ee-info{position:absolute;top:10px;left:10px;z-index:500;background:rgba(6,8,16,.88);border:1px solid var(--rim);border-radius:7px;padding:8px 12px;font-family:var(--mono);font-size:.61rem;backdrop-filter:blur(6px);max-width:230px}
+.ee-info-row{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.ee-info-row:last-child{margin-bottom:0}
+
+/* Scan beam */
+.scan-beam{position:absolute;top:0;width:2px;height:100%;background:linear-gradient(to bottom,transparent,rgba(0,200,224,.6),transparent);animation:scanh 6s linear infinite;pointer-events:none;z-index:10;left:0}
+@keyframes scanh{0%{left:-1%}100%{left:101%}}
+
+/* Legend */
+.map-legend{position:absolute;bottom:130px;left:10px;z-index:500;background:rgba(6,8,16,.88);border:1px solid var(--rim);border-radius:7px;padding:9px 12px;font-family:var(--mono);font-size:.6rem;backdrop-filter:blur(6px);min-width:155px}
+.leg-title{color:var(--dim);font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.leg-bar{display:flex;height:9px;border-radius:3px;overflow:hidden;margin-bottom:4px}
+.leg-labels{display:flex;justify-content:space-between;color:var(--dim);font-size:.56rem}
+
+/* WEATHER STRIP */
+.wx-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-bottom:13px}
+.wx-card{background:var(--surface);border:1px solid var(--rim);border-radius:9px;padding:11px 9px;text-align:center;cursor:pointer;transition:all .18s;position:relative}
+.wx-card:hover{border-color:var(--cyan);background:rgba(0,200,224,.04)}
+.wx-icon{font-size:1.5rem;margin-bottom:4px}
+.wx-name{font-size:.6rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.wx-temp{font-size:1rem;font-weight:800;font-family:var(--mono)}
+.wx-sub{display:flex;justify-content:center;gap:7px;margin-top:4px;font-size:.57rem;color:var(--dim);font-family:var(--mono)}
+.wx-bar{height:3px;border-radius:2px;margin-top:5px;background:var(--line);overflow:hidden}
+.wx-fill{height:100%;border-radius:2px}
+.amp-tag{font-size:.55rem;background:rgba(255,59,59,.12);color:#ff8a8a;border:1px solid rgba(255,59,59,.2);padding:2px 5px;border-radius:3px;font-family:var(--mono);font-weight:700;margin-top:4px;display:inline-block}
+
+/* DETAIL PANEL */
+.detail-panel{background:var(--raised);border:1px solid var(--rim);border-radius:10px;padding:15px;display:none;margin-top:12px;animation:panelIn .22s ease}
+.detail-panel.open{display:block}
+@keyframes panelIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ds{background:var(--panel);border-radius:7px;padding:10px;border:1px solid var(--rim)}
+.dsl{font-size:.56rem;color:var(--dim);font-family:var(--mono);letter-spacing:.07em;text-transform:uppercase;margin-bottom:3px}
+.dsv{font-size:.95rem;font-weight:700;font-family:var(--mono)}
+.wx-detail{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.wxd{background:var(--panel);border-radius:7px;padding:9px;border:1px solid var(--rim);text-align:center}
+.wxdi{font-size:1.1rem;margin-bottom:3px}
+.wxdv{font-size:.85rem;font-weight:700;font-family:var(--mono);color:var(--cyan)}
+.wxdl{font-size:.56rem;color:var(--dim);font-family:var(--mono);margin-top:2px}
+.detail-close{background:var(--panel);border:1px solid var(--rim);color:var(--dim);width:24px;height:24px;border-radius:5px;cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.detail-close:hover{color:var(--fg)}
+
+/* TABLE */
+table{width:100%;border-collapse:collapse;font-size:.76rem}
+th{color:var(--dim);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:.57rem;letter-spacing:.08em;text-transform:uppercase;font-family:var(--mono);cursor:pointer}
+th:hover{color:var(--fg)}
+td{padding:8px 8px;border-bottom:1px solid var(--rim)}
+tr:last-child td{border:none}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:hover td{background:rgba(45,124,255,.06)}
+tbody tr.sel td{background:rgba(45,124,255,.1)}
+.chip{display:inline-block;padding:2px 8px;border-radius:3px;font-size:.58rem;font-weight:700;letter-spacing:.06em;font-family:var(--mono)}
+.cr{background:rgba(255,59,59,.14);color:#ff8a8a;border:1px solid rgba(255,59,59,.22)}
+.ca{background:rgba(255,140,0,.12);color:#ffb84d;border:1px solid rgba(255,140,0,.22)}
+.cy{background:rgba(245,197,24,.09);color:#f5e065;border:1px solid rgba(245,197,24,.18)}
+.cg{background:rgba(0,208,132,.07);color:#5dffb5;border:1px solid rgba(0,208,132,.14)}
+.rb{height:4px;background:var(--line);border-radius:2px;overflow:hidden;display:inline-block;width:60px;vertical-align:middle;margin-left:5px}
+.rf{height:100%;border-radius:2px}
+
+/* FEED */
+.feed{max-height:210px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.fi{padding:8px 10px;border-left:2px solid;border-radius:0 7px 7px 0;margin-bottom:7px;font-size:.7rem;line-height:1.55;animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.fr{border-color:var(--red);background:rgba(255,59,59,.06)}
+.fa{border-color:var(--orange);background:rgba(255,140,0,.05)}
+.fy{border-color:var(--yellow);background:rgba(245,197,24,.04)}
+.fg2{border-color:var(--green);background:rgba(0,208,132,.04)}
+.ft{font-size:.58rem;color:var(--hint);margin-top:3px;font-family:var(--mono)}
+
+/* CHAT */
+.chat-msgs{height:250px;overflow-y:auto;background:var(--raised);border-radius:8px;padding:11px;margin-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;display:flex;flex-direction:column;gap:8px}
+.cm{padding:8px 12px;border-radius:8px;font-size:.73rem;line-height:1.65;max-width:96%;animation:msgIn .2s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.cm-ai{background:var(--panel);border:1px solid var(--rim);align-self:flex-start}
+.cm-user{background:rgba(45,124,255,.15);color:#c0d8ff;border:1px solid rgba(45,124,255,.2);align-self:flex-end;text-align:right}
+.cm-typing{background:var(--panel);border:1px solid var(--rim);align-self:flex-start;padding:11px 14px}
+.typing-dots{display:flex;gap:4px;align-items:center}
+.typing-dots span{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:bounce .6s ease infinite}
+.typing-dots span:nth-child(2){animation-delay:.15s}.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+.chat-row{display:flex;gap:7px}
+.chat-in{flex:1;background:var(--raised);border:1px solid var(--line);color:var(--fg);padding:8px 12px;border-radius:8px;font-size:.74rem;font-family:var(--sans);outline:none;transition:border-color .15s}
+.chat-in:focus{border-color:var(--blue)}
+.chat-send{background:var(--blue);color:#fff;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:.74rem;font-weight:700;font-family:var(--sans);transition:opacity .15s}
+.chat-send:hover{opacity:.9}.chat-send:disabled{opacity:.5;cursor:not-allowed}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.pill{background:var(--raised);border:1px solid var(--rim);color:var(--dim);padding:3px 10px;border-radius:18px;font-size:.6rem;cursor:pointer;transition:all .15s;font-family:var(--mono)}
+.pill:hover{border-color:var(--blue);color:var(--fg);background:rgba(45,124,255,.08)}
+
+/* RESPONSE */
+.int-item{display:flex;align-items:flex-start;gap:10px;padding:10px;border-radius:8px;border:1px solid var(--rim);background:var(--raised);margin-bottom:8px}
+.ichk{width:16px;height:16px;border-radius:3px;border:1.5px solid var(--line);cursor:pointer;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;transition:all .15s;font-size:.7rem}
+.ichk.on{background:var(--green);border-color:var(--green);color:#000}
+.in2{font-size:.78rem;font-weight:600;margin-bottom:2px}
+.id2{font-size:.65rem;color:var(--dim);line-height:1.5}
+.itag{font-size:.56rem;font-family:var(--mono);padding:2px 6px;border-radius:3px;font-weight:700}
+.iu{background:rgba(255,59,59,.12);color:#ff8a8a;border:1px solid rgba(255,59,59,.2)}
+.im{background:rgba(255,140,0,.1);color:#ffb84d;border:1px solid rgba(255,140,0,.2)}
+.il{background:rgba(0,208,132,.08);color:#5dffb5;border:1px solid rgba(0,208,132,.15)}
+.eb{background:var(--raised);border:1px solid var(--rim);color:var(--fg);padding:7px 13px;border-radius:7px;cursor:pointer;font-size:.68rem;font-family:var(--sans);font-weight:600;transition:all .15s;display:inline-flex;align-items:center;gap:6px;margin:4px}
+.eb:hover{border-color:var(--cyan);color:var(--cyan)}
+.cb{background:var(--blue);color:#fff;border:none;padding:9px 20px;border-radius:8px;font-size:.78rem;font-weight:700;font-family:var(--sans);cursor:pointer;width:100%;margin-top:12px;transition:opacity .15s;letter-spacing:.04em}
+.cb:hover{opacity:.9}
+
+/* ARCH */
+.arch{display:flex;flex-wrap:wrap}
+.ai2{flex:1;min-width:110px;text-align:center;padding:13px 9px;border-right:1px solid var(--rim);transition:background .15s}
+.ai2:last-child{border:none}.ai2:hover{background:rgba(45,124,255,.05)}
+.ai2 div:first-child{font-size:1.3rem;margin-bottom:5px}
+
+/* BACKTEST */
+.bt{background:var(--raised);border-left:2px solid var(--green);border-radius:0 8px 8px 0;padding:10px 12px;margin-bottom:8px}
+.bt:hover{border-color:var(--cyan)}
+.bth{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.btg{font-size:.58rem;font-weight:700;background:rgba(0,208,132,.1);color:#5dffb5;border:1px solid rgba(0,208,132,.2);padding:2px 7px;border-radius:3px;font-family:var(--mono)}
+
+/* CALC */
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cfield label{display:block;font-size:.58rem;color:var(--dim);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.cfield input[type=range]{width:100%;accent-color:var(--blue);cursor:pointer}
+.cval{font-size:.86rem;font-weight:700;font-family:var(--mono);color:var(--cyan);text-align:right;margin-bottom:3px}
+.gauge-wrap{position:relative;width:90px;height:90px;flex-shrink:0}
+.gauge-wrap svg{width:100%;height:100%}
+.gauge-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gnum{font-size:1.25rem;font-weight:800;font-family:var(--mono);line-height:1}
+.glbl{font-size:.56rem;color:var(--dim);font-family:var(--mono)}
+
+/* TIMELAPSE YEAR GRID */
+.year-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.yc{font-size:.6rem;font-family:var(--mono);padding:3px 8px;border-radius:4px;cursor:pointer;border:1px solid var(--rim);color:var(--dim);transition:all .15s}
+.yc:hover{border-color:var(--cyan);color:var(--cyan)}
+.yc.active{background:rgba(0,200,224,.12);border-color:rgba(0,200,224,.4);color:var(--cyan);font-weight:700}
+
+/* NDVI COLOR SCALE - matches EE */
+.ndvi-scale{display:flex;gap:3px;align-items:center;margin-top:8px;font-size:.6rem;font-family:var(--mono)}
+.ndsc{height:14px;width:22px;border-radius:2px}
+
+footer{text-align:center;padding:13px;color:var(--hint);font-size:.58rem;border-top:1px solid var(--rim);font-family:var(--mono)}
+@media(max-width:1100px){.c4{grid-template-columns:repeat(2,1fr)}.c3,.c21{grid-template-columns:1fr}.cgrid{grid-template-columns:1fr}.wx-strip{grid-template-columns:repeat(3,1fr)}.detail-grid{grid-template-columns:1fr 1fr}.wx-detail{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.c4,.c2{grid-template-columns:1fr}.wx-strip{grid-template-columns:repeat(2,1fr)}.abanner{flex-direction:column}.nav-tabs{display:none}}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="brand">
+    <div class="pulse-ring"><div class="pulse-dot"></div></div>
+    <div>
+      <h1>SilentDisaster</h1>
+      <p>GEE Timelapse · NDVI · Weather · Claude AI · 8-Week Lead</p>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="tab active" onclick="switchView('overview',this)">Overview</button>
+    <button class="tab" onclick="switchView('timelapse',this)">🛰️ Timelapse</button>
+    <button class="tab" onclick="switchView('calculator',this)">Risk Calc</button>
+    <button class="tab" onclick="switchView('analytics',this)">Analytics</button>
+    <button class="tab" onclick="switchView('response',this)">Response</button>
+  </div>
+  <div class="nav-right">
+    <div class="ee-pill"><div class="ee-dot spin" id="ee-dot"></div><span id="ee-txt">GEE…</span></div>
+    <span class="badge bl">● Live</span>
+    <span class="badge be">Earth Engine</span>
+    <span class="badge bw">🌤 Weather</span>
+    <span class="badge ba">Claude AI</span>
+    <div id="nav-clock">--:--:-- UTC</div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════
+     OVERVIEW
+══════════════════════════════════════════════════ -->
+<div class="view active" id="view-overview">
+<div class="wrap">
+
+  <!-- EE auth status banner -->
+  <div id="ee-banner" style="background:var(--raised);border:1px solid var(--rim);border-radius:9px;padding:10px 16px;margin-bottom:13px;display:flex;align-items:center;gap:11px;font-size:.69rem;font-family:var(--mono)">
+    <span style="font-size:1.1rem" id="ee-banner-icon">🛰️</span>
+    <span id="ee-banner-msg" style="flex:1;color:var(--dim)">Loading <b style="color:var(--fg)">Google Earth Engine</b> tiles from backend…</span>
+    <span id="ee-banner-time" style="color:var(--hint);font-size:.57rem"></span>
+  </div>
+
+  <!-- Alert banner -->
+  <div class="abanner">
+    <div class="ascore" id="top-score">76%</div>
+    <div class="ameta">
+      <div class="albl">Highest Priority Region</div>
+      <div class="areg">Horn of Africa</div>
+      <div class="atag">🔴 CRITICAL — IMMEDIATE ACTION</div>
+      <div class="aact">⚡ Deploy assessment team within 48 hours</div>
+      <div class="ains">Severe vegetation collapse (NDVI −1.8σ). Pattern matches 2022 pre-famine. GEE timelapse shows 3-year declining trend. Pre-position humanitarian resources.</div>
+    </div>
+    <div class="astats">
+      <div><div class="asl">Model AUC</div><div class="asv" style="color:var(--green)">0.836</div></div>
+      <div><div class="asl">Lead Time</div><div class="asv" style="color:var(--cyan)">8 wk</div></div>
+      <div><div class="asl">GEE Tile Year</div><div class="asv" style="color:var(--violet);font-size:1rem" id="top-year">2024</div></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="row c4">
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--red)"></span>Critical+High</div><div class="sn" style="color:var(--red)" id="s-crit">4</div><div class="ss">Need intervention <span class="dk du">↑1 this week</span></div></div>
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--green)"></span>XGBoost AUC</div><div class="sn" style="color:var(--green)">0.836</div><div class="ss">870 samples · 5-fold CV</div></div>
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--violet)"></span>GEE Years Loaded</div><div class="sn" style="color:var(--violet)" id="s-years">0</div><div class="ss">NDVI timelapse frames</div></div>
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--cyan)"></span>Live Monitors</div><div class="sn" style="color:var(--cyan)" id="s-mon">24</div><div class="ss">Regions · auto-refresh</div></div>
+  </div>
+
+  <!-- Live weather strip -->
+  <div class="card" style="margin-bottom:13px">
+    <div class="ct"><span class="dot" style="background:var(--cyan)"></span>🌤️ Live Weather — All Regions (Open-Meteo)
+      <span style="margin-left:auto;font-size:.57rem;color:var(--dim)" id="wx-ts">Fetching…</span>
+    </div>
+    <div class="wx-strip" id="wx-strip"></div>
+  </div>
+
+  <!-- Map + Table -->
+  <div class="row c21">
+    <div class="card" style="padding:16px 16px 0">
+      <div class="ct"><span class="dot" style="background:var(--blue)"></span>🛰️ GEE Live Map — NDVI / LST / EVI Layers
+        <span style="margin-left:auto;font-size:.58rem;color:var(--cyan)" id="scan-lbl">🛰️ Loading…</span>
+      </div>
+      <div id="gee-map-wrap">
+        <div id="map"></div>
+        <!-- Layer buttons -->
+        <div class="map-layers">
+          <button class="ml-btn active" onclick="setLayer('ndvi',this)">🌿 NDVI</button>
+          <button class="ml-btn" onclick="setLayer('lst',this)">🌡️ Land Temp</button>
+          <button class="ml-btn" onclick="setLayer('evi',this)">🌱 EVI</button>
+          <button class="ml-btn" onclick="setLayer('rain',this)">🌧️ Rainfall</button>
+          <button class="ml-btn" onclick="setLayer('fc',this)">🔴 False Color</button>
+          <button class="ml-btn" onclick="setLayer('base',this)">🌍 Base</button>
+        </div>
+        <!-- EE info top left -->
+        <div class="map-ee-info" id="map-ee-info">
+          <div class="ee-info-row"><span id="ee-map-dot" style="width:7px;height:7px;border-radius:50%;background:var(--yellow);animation:blink .9s infinite;display:inline-block"></span><span id="ee-map-status" style="color:var(--dim)">Backend loading…</span></div>
+          <div class="ee-info-row" style="color:var(--hint);font-size:.57rem" id="ee-map-detail">API v4 authenticated</div>
+          <div id="ee-year-info" style="color:var(--cyan);font-size:.62rem;font-weight:700;margin-top:2px"></div>
+        </div>
+        <!-- Legend -->
+        <div class="map-legend" id="map-legend">
+          <div class="leg-title" id="leg-title">NDVI Vegetation</div>
+          <div class="leg-bar" id="leg-bar"></div>
+          <div class="leg-labels" id="leg-labels"></div>
+        </div>
+        <!-- Scan beam -->
+        <div class="scan-beam"></div>
+        <!-- Timelapse panel -->
+        <div class="tl-panel">
+          <div class="tl-year-display">
+            <div>
+              <div style="font-size:.57rem;color:var(--dim);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">GEE Timelapse Year</div>
+              <div class="tl-year" id="tl-year-lbl">2024</div>
+            </div>
+            <div style="text-align:right">
+              <div class="tl-layer-badge" id="tl-layer-lbl">🌿 NDVI Anomaly</div>
+              <div class="tl-layer-name" id="tl-src-lbl">MODIS MOD13Q1 · 250m</div>
+              <div style="margin-top:5px">
+                <button class="eb" style="margin:0;padding:4px 10px;font-size:.58rem" onclick="switchView('timelapse',document.querySelectorAll('.tab')[1])">Open Full Timelapse →</button>
+              </div>
+            </div>
+          </div>
+          <div class="tl-controls">
+            <button class="tl-play" id="tl-play-map" onclick="toggleMapPlay()">▶</button>
+            <input type="range" class="tl-slider" id="tl-map-slider" min="0" max="14" value="14" oninput="scrubMapYear(this.value)">
+            <select class="tl-speed" id="tl-speed" onchange="updatePlaySpeed()">
+              <option value="1200">0.5×</option>
+              <option value="800" selected>1×</option>
+              <option value="400">2×</option>
+              <option value="200">4×</option>
+            </select>
+          </div>
+          <div class="tl-year-labels" id="tl-year-labels"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table + detail -->
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--orange)"></span>Monitored Regions
+        <span style="margin-left:auto"><input id="rsearch" oninput="filterR()" placeholder="Filter…" style="background:var(--raised);border:1px solid var(--rim);color:var(--fg);padding:3px 7px;border-radius:5px;font-size:.6rem;outline:none;font-family:var(--mono);width:85px"></span>
+      </div>
+      <table><thead><tr>
+        <th onclick="sortR('n')">Region</th>
+        <th onclick="sortR('r')">Risk ↕</th>
+        <th>Status</th>
+        <th onclick="sortR('v')">NDVI ↕</th>
+        <th>Trend</th>
+      </tr></thead><tbody id="rtbody"></tbody></table>
+
+      <div class="detail-panel" id="dpanel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px">
+          <div>
+            <div style="font-size:.57rem;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em">Region Detail</div>
+            <div style="font-size:.92rem;font-weight:700" id="d-name">—</div>
+          </div>
+          <button class="detail-close" onclick="closeDetail()">✕</button>
+        </div>
+        <div style="font-size:.7rem;color:var(--dim);margin-bottom:8px;font-family:var(--mono)" id="d-insight">—</div>
+        <div id="d-minichart" style="height:72px"></div>
+        <div class="detail-grid">
+          <div class="ds"><div class="dsl">Risk Score</div><div class="dsv" id="d-risk">—</div></div>
+          <div class="ds"><div class="dsl">NDVI Anomaly</div><div class="dsv" id="d-ndvi">—</div></div>
+          <div class="ds"><div class="dsl">Pop. at Risk</div><div class="dsv" id="d-pop">—</div></div>
+        </div>
+        <div style="font-size:.57rem;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-top:10px;margin-bottom:6px">🌤 Current Weather</div>
+        <div class="wx-detail" id="d-wx"></div>
+        <button class="cb" style="margin-top:10px;font-size:.68rem;padding:7px" onclick="askRegion()">🤖 Ask Claude About This Region</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="row c2">
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--red)"></span>NDVI Anomaly — Horn of Africa
+        <span style="margin-left:auto;display:flex;gap:4px">
+          <button class="ml-btn active" style="padding:3px 8px" onclick="setNDVIRange('1y',this)">1Y</button>
+          <button class="ml-btn" style="padding:3px 8px" onclick="setNDVIRange('3y',this)">3Y</button>
+          <button class="ml-btn" style="padding:3px 8px" onclick="setNDVIRange('all',this)">All</button>
+        </span>
+      </div>
+      <div id="ndvi-chart" style="height:265px"></div>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--green)"></span>Backtest — 3/3 Early Detections</div>
+      <p style="font-size:.67rem;color:var(--dim);margin-bottom:12px;line-height:1.55;font-family:var(--mono)">Disasters flagged 6–8 weeks before official UN declaration.</p>
+      <div class="bt"><div class="bth"><span style="font-size:.79rem;font-weight:600">🌍 Horn of Africa 2022</span><span class="btg">✓ 8 WEEKS EARLY</span></div><div style="font-size:.66rem;color:var(--dim);font-family:var(--mono)">Detection: Nov 2021 · Official: Apr 2022 · Risk: <b style="color:var(--red)">98%</b></div></div>
+      <div class="bt"><div class="bth"><span style="font-size:.79rem;font-weight:600">🌍 Horn of Africa 2017</span><span class="btg">✓ 8 WEEKS EARLY</span></div><div style="font-size:.66rem;color:var(--dim);font-family:var(--mono)">Detection: Oct 2016 · Official: Feb 2017 · Risk: <b style="color:var(--red)">99.4%</b></div></div>
+      <div class="bt"><div class="bth"><span style="font-size:.79rem;font-weight:600">🇮🇳 Maharashtra 2019</span><span class="btg">✓ 6 WEEKS EARLY</span></div><div style="font-size:.66rem;color:var(--dim);font-family:var(--mono)">Detection: Nov 2018 · Official: Mar 2019 · Risk: <b style="color:var(--orange)">87%</b></div></div>
+      <div style="margin-top:12px;padding:9px 12px;background:var(--raised);border-radius:7px;font-size:.66rem;color:var(--dim);font-family:var(--mono)">Every week early = <span style="color:var(--green);font-weight:700">3–5× more cost-effective</span></div>
+    </div>
+  </div>
+
+  <!-- Features + Feed + Chat -->
+  <div class="row c3">
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--violet)"></span>Feature Importance (XGBoost)</div><div id="feat-chart" style="height:235px"></div></div>
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--red)"></span>Live Alert Feed
+        <span style="margin-left:auto;display:flex;gap:4px">
+          <button class="ml-btn active" style="padding:2px 7px;font-size:.57rem" onclick="filtFeed('all',this)">All</button>
+          <button class="ml-btn" style="padding:2px 7px;font-size:.57rem" onclick="filtFeed('fr',this)">Critical</button>
+          <button class="ml-btn" style="padding:2px 7px;font-size:.57rem" onclick="filtFeed('fg2',this)">OK</button>
+        </span>
+      </div>
+      <div class="feed" id="feed"></div>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--cyan)"></span>AI Assistant — Claude</div>
+      <div class="pills">
+        <span class="pill" onclick="qa('Which regions need immediate action? Include weather context.')">🔴 Critical regions</span>
+        <span class="pill" onclick="qa('How does GEE timelapse help detect droughts earlier than traditional methods?')">🛰️ GEE timelapse</span>
+        <span class="pill" onclick="qa('How does weather data integrate with NDVI for better disaster prediction?')">🌤 Weather + NDVI</span>
+        <span class="pill" onclick="qa('Generate deployment recommendations for Horn of Africa crisis response')">⚡ Deploy steps</span>
+      </div>
+      <div class="chat-msgs" id="chat"></div>
+      <div class="chat-row">
+        <input class="chat-in" id="chat-in" placeholder="Ask about GEE, weather, risk…" onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="chat-send" id="chat-btn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Architecture -->
+  <div class="card" style="margin-bottom:13px">
+    <div class="ct"><span class="dot" style="background:var(--blue)"></span>System Architecture — v4</div>
+    <div class="arch">
+      <div class="ai2"><div>🛰️</div><div style="font-size:.73rem;font-weight:600;margin-bottom:2px">GEE REST API</div><div style="font-size:.58rem;color:var(--dim);font-family:var(--mono)">JWT auth · NDVI timelapse · EE map tiles · 40yr archive</div></div>
+      <div class="ai2"><div>🌤️</div><div style="font-size:.73rem;font-weight:600;margin-bottom:2px">Open-Meteo</div><div style="font-size:.58rem;color:var(--dim);font-family:var(--mono)">Live temp · precip · humidity · wind · all regions</div></div>
+      <div class="ai2"><div>📊</div><div style="font-size:.73rem;font-weight:600;margin-bottom:2px">Anomaly Engine</div><div style="font-size:.58rem;color:var(--dim);font-family:var(--mono)">Z-score · 10yr baseline · lag features · trend</div></div>
+      <div class="ai2"><div>🤖</div><div style="font-size:.73rem;font-weight:600;margin-bottom:2px">Vertex AI XGBoost</div><div style="font-size:.58rem;color:var(--dim);font-family:var(--mono)">AUC 0.836 · 16 features · 8-week ahead forecast</div></div>
+      <div class="ai2"><div>✨</div><div style="font-size:.73rem;font-weight:600;margin-bottom:2px">Claude AI</div><div style="font-size:.58rem;color:var(--dim);font-family:var(--mono)">Live weather context · SITREPs · region analysis</div></div>
+      <div class="ai2"><div>☁️</div><div style="font-size:.73rem;font-weight:600;margin-bottom:2px">Cloud Run</div><div style="font-size:.58rem;color:var(--dim);font-family:var(--mono)">/predict · /explain · /backtest · FastAPI · Docker</div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     GEE TIMELAPSE VIEW
+══════════════════════════════════════════════════ -->
+<div class="view" id="view-timelapse">
+<div class="wrap">
+  <div class="card" style="margin-bottom:13px">
+    <div class="ct"><span class="dot" style="background:var(--cyan)"></span>🛰️ Google Earth Engine Timelapse — NDVI Vegetation Anomaly (2010–2024)
+      <span style="margin-left:auto;display:flex;gap:5px">
+        <button class="ml-btn active" id="tl-ndvi-btn" onclick="setTLLayer('ndvi',this)">🌿 NDVI</button>
+        <button class="ml-btn" id="tl-lst-btn" onclick="setTLLayer('lst',this)">🌡️ Land Temp</button>
+        <button class="ml-btn" id="tl-evi-btn" onclick="setTLLayer('evi',this)">🌱 EVI</button>
+        <button class="ml-btn" id="tl-fc-btn" onclick="setTLLayer('fc',this)">🔴 False Color</button>
+      </span>
+    </div>
+
+    <!-- Year chips -->
+    <div class="year-chips" id="year-chips"></div>
+
+    <!-- Big timelapse map -->
+    <div style="position:relative;margin-top:12px;border-radius:8px;overflow:hidden">
+      <div id="tl-map" style="height:520px;border-radius:8px"></div>
+
+      <!-- Big year overlay -->
+      <div style="position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:500;text-align:center;pointer-events:none">
+        <div style="font-size:5rem;font-weight:800;font-family:var(--mono);color:var(--cyan);text-shadow:0 0 40px rgba(0,200,224,.6),0 2px 8px rgba(0,0,0,.8);line-height:1" id="tl-big-year">2024</div>
+        <div style="font-size:.75rem;font-family:var(--mono);color:rgba(0,200,224,.7);text-shadow:0 1px 4px rgba(0,0,0,.8)" id="tl-big-label">NDVI Anomaly · MODIS MOD13Q1 · 250m</div>
+      </div>
+
+      <!-- Progress bar -->
+      <div style="position:absolute;top:0;left:0;right:0;z-index:500;height:3px;background:rgba(0,0,0,.4)">
+        <div id="tl-progress" style="height:100%;background:var(--cyan);width:100%;transition:width .4s ease;box-shadow:0 0 8px rgba(0,200,224,.6)"></div>
+      </div>
+
+      <!-- Region selector on map -->
+      <div style="position:absolute;top:16px;right:12px;z-index:500">
+        <select id="tl-region-sel" onchange="setTLRegion()" style="background:rgba(6,8,16,.9);border:1px solid var(--rim);color:var(--fg);padding:6px 11px;border-radius:6px;font-family:var(--mono);font-size:.68rem;outline:none;cursor:pointer;backdrop-filter:blur(6px)">
+          <option value="0">🌍 Horn of Africa</option>
+          <option value="1">🌍 Sahel Region</option>
+          <option value="2">🇮🇳 Maharashtra</option>
+          <option value="3">🌿 Amazon Basin</option>
+          <option value="4">🌍 East Africa</option>
+          <option value="5">🌏 SE Asia</option>
+        </select>
+      </div>
+
+      <!-- Timelapse legend -->
+      <div style="position:absolute;bottom:16px;left:12px;z-index:500;background:rgba(6,8,16,.88);border:1px solid var(--rim);border-radius:7px;padding:9px 12px;font-family:var(--mono);font-size:.6rem;backdrop-filter:blur(6px)">
+        <div id="tl-leg-title" style="color:var(--dim);font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">NDVI Vegetation</div>
+        <div id="tl-leg-bar" style="display:flex;height:9px;border-radius:3px;overflow:hidden;margin-bottom:4px;min-width:160px"></div>
+        <div id="tl-leg-labels" style="display:flex;justify-content:space-between;color:var(--dim);font-size:.56rem"></div>
+      </div>
+
+      <!-- EE tile credit -->
+      <div style="position:absolute;bottom:14px;right:12px;z-index:500;background:rgba(6,8,16,.8);padding:5px 10px;border-radius:5px;font-family:var(--mono);font-size:.58rem;color:var(--dim);border:1px solid var(--rim)">
+        <span id="tl-tile-credit">NASA GIBS · MODIS</span>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div style="display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap">
+      <button class="tl-play" id="tl-play-full" onclick="toggleFullPlay()" style="width:40px;height:40px;font-size:1rem">▶</button>
+      <div style="flex:1">
+        <input type="range" id="tl-full-slider" min="0" max="14" value="14" oninput="scrubFullYear(this.value)" style="width:100%;accent-color:var(--cyan);cursor:pointer">
+        <div class="tl-year-labels" id="tl-full-labels"></div>
+      </div>
+      <select class="tl-speed" id="tl-full-speed">
+        <option value="1400">0.5×</option>
+        <option value="900" selected>1×</option>
+        <option value="450">2×</option>
+        <option value="220">4×</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- NDVI time-series chart for selected region -->
+  <div class="row c2">
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--red)"></span>NDVI Anomaly Time-Series — <span id="tl-chart-region">Horn of Africa</span></div>
+      <div id="tl-ndvi-chart" style="height:260px"></div>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--orange)"></span>Year-by-Year Statistics</div>
+      <div id="tl-bar-chart" style="height:260px"></div>
+    </div>
+  </div>
+
+  <!-- GEE Layer info -->
+  <div class="card" style="margin-bottom:13px">
+    <div class="ct"><span class="dot" style="background:var(--blue)"></span>GEE Dataset Info</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px" id="gee-info-grid">
+      <div class="ds"><div class="dsl">Dataset</div><div class="dsv" id="gi-dataset" style="font-size:.78rem">MODIS MOD13Q1</div></div>
+      <div class="ds"><div class="dsl">Resolution</div><div class="dsv" id="gi-res">250m</div></div>
+      <div class="ds"><div class="dsl">Temporal</div><div class="dsv" id="gi-temp">16-day</div></div>
+      <div class="ds"><div class="dsl">Archive</div><div class="dsv" id="gi-arch">2000–2024</div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     CALCULATOR
+══════════════════════════════════════════════════ -->
+<div class="view" id="view-calculator">
+<div class="wrap">
+  <div class="row c2">
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--blue)"></span>NDVI Risk Calculator</div>
+      <div class="cgrid">
+        <div class="cfield"><label>NDVI Anomaly (σ)</label><div class="cval" id="cv-ndvi">-1.80</div><input type="range" min="-3" max="1" step="0.05" value="-1.8" id="sl-ndvi" oninput="updateCalc()"></div>
+        <div class="cfield"><label>Cumulative Stress (σ·mo)</label><div class="cval" id="cv-stress">-8.40</div><input type="range" min="-20" max="5" step="0.5" value="-8.4" id="sl-stress" oninput="updateCalc()"></div>
+        <div class="cfield"><label>3-Month Trend</label><div class="cval" id="cv-trend">-0.30</div><input type="range" min="-1" max="0.5" step="0.05" value="-0.3" id="sl-trend" oninput="updateCalc()"></div>
+        <div class="cfield"><label>Lag-1 Anomaly (σ)</label><div class="cval" id="cv-lag1">-1.50</div><input type="range" min="-3" max="1" step="0.05" value="-1.5" id="sl-lag1" oninput="updateCalc()"></div>
+        <div class="cfield"><label>Volatility</label><div class="cval" id="cv-vol">0.45</div><input type="range" min="0" max="2" step="0.05" value="0.45" id="sl-vol" oninput="updateCalc()"></div>
+        <div class="cfield"><label>Season (month)</label><div class="cval" id="cv-season">7</div><input type="range" min="1" max="12" step="1" value="7" id="sl-season" oninput="updateCalc()"></div>
+      </div>
+      <div style="background:var(--raised);border:1px solid var(--rim);border-radius:10px;padding:16px;margin-top:14px;display:flex;align-items:center;gap:16px">
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--rim)" stroke-width="8"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--red)" stroke-width="8" stroke-dasharray="264" id="g-arc" stroke-dashoffset="66" stroke-linecap="round" transform="rotate(-90 50 50)"/></svg>
+          <div class="gauge-inner"><div class="gnum" id="g-num" style="color:var(--red)">75%</div><div class="glbl">RISK</div></div>
+        </div>
+        <div style="flex:1">
+          <h3 id="c-status" style="color:var(--red);font-size:.92rem">⚠️ HIGH RISK</h3>
+          <p id="c-desc" style="font-size:.7rem;color:var(--dim);line-height:1.6;margin-top:4px">Severe vegetation stress detected.</p>
+        </div>
+      </div>
+      <button class="cb" onclick="calcAI()">🤖 Explain with Claude AI</button>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--cyan)"></span>Feature Contributions</div>
+      <div id="calc-chart" style="height:270px"></div>
+      <div style="margin-top:12px;font-family:var(--mono);font-size:.68rem;color:var(--dim)">
+        <div style="display:flex;justify-content:space-between;padding:6px;background:var(--raised);border-radius:5px;margin-bottom:6px;border:1px solid rgba(0,208,132,.12)"><span>Watch ≥30%</span><span style="color:var(--green)">Active ✓</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px;background:var(--raised);border-radius:5px;margin-bottom:6px;border:1px solid rgba(245,197,24,.12)"><span>Warning ≥60%</span><span id="thr-w" style="color:var(--yellow)">Active ✓</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px;background:var(--raised);border-radius:5px;border:1px solid rgba(255,59,59,.12)"><span>Emergency ≥80%</span><span id="thr-e" style="color:var(--dim)">Inactive</span></div>
+      </div>
+      <div style="margin-top:12px"><div class="ct"><span class="dot" style="background:var(--orange)"></span>Claude AI Explanation</div>
+      <div id="c-ai" style="background:var(--raised);border-radius:8px;padding:12px;font-size:.72rem;line-height:1.7;color:var(--dim);border:1px solid var(--rim);min-height:70px">Press "Explain" above.</div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     ANALYTICS
+══════════════════════════════════════════════════ -->
+<div class="view" id="view-analytics">
+<div class="wrap">
+  <div class="card" style="margin-bottom:13px">
+    <div class="ct"><span class="dot" style="background:var(--cyan)"></span>Historical Timeline Explorer</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:13px;flex-wrap:wrap">
+      <button class="ml-btn" id="an-play" onclick="toggleAnPlay()">▶ Play</button>
+      <button class="ml-btn" onclick="document.getElementById('an-slider').value=167;anScrub()">↺ Reset</button>
+      <input type="range" id="an-slider" min="0" max="167" value="167" oninput="anScrub()" style="flex:1;accent-color:var(--cyan);cursor:pointer">
+      <span id="an-label" style="font-family:var(--mono);font-size:.72rem;color:var(--cyan);white-space:nowrap">2024-08</span>
+    </div>
+    <div id="an-chart" style="height:285px"></div>
+  </div>
+  <div class="row c2">
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--violet)"></span>Correlation Matrix</div><div id="corr-chart" style="height:285px"></div></div>
+    <div class="card"><div class="ct"><span class="dot" style="background:var(--orange)"></span>Multi-Region Comparison</div><div id="cmp-chart" style="height:285px"></div></div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     RESPONSE
+══════════════════════════════════════════════════ -->
+<div class="view" id="view-response">
+<div class="wrap">
+  <div class="row c2">
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--red)"></span>Intervention Tracker — Horn of Africa</div>
+      <div id="int-list"></div>
+      <div style="margin-top:12px;background:var(--raised);border-radius:7px;padding:10px;display:flex;align-items:center;justify-content:space-between">
+        <span style="font-size:.7rem;color:var(--dim)">Completion: <span id="cpct" style="color:var(--green);font-weight:700">0%</span></span>
+        <div style="width:160px;height:5px;background:var(--line);border-radius:2px;overflow:hidden"><div id="cbar" style="height:100%;background:var(--green);width:0%;transition:width .4s ease;border-radius:2px"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="dot" style="background:var(--cyan)"></span>AI SITREP Generator</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px">
+        <button class="eb" onclick="genSITREP('brief')">📋 Brief</button>
+        <button class="eb" onclick="genSITREP('full')">📄 Full Report</button>
+        <button class="eb" onclick="genSITREP('field')">🏕️ Field Brief</button>
+        <button class="eb" onclick="genSITREP('weather')">🌤️ Weather+Risk</button>
+        <button class="eb" onclick="genSITREP('timelapse')">🛰️ GEE Timelapse</button>
+      </div>
+      <div id="sitrep" style="background:var(--raised);border:1px solid var(--rim);border-radius:8px;padding:14px;font-size:.7rem;line-height:1.8;font-family:var(--mono);min-height:200px;max-height:340px;overflow-y:auto">Select report type…</div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:13px">
+    <div class="ct"><span class="dot" style="background:var(--orange)"></span>Export</div>
+    <div style="display:flex;flex-wrap:wrap">
+      <button class="eb" onclick="exportCSV()">📊 CSV</button>
+      <button class="eb" onclick="exportJSON()">{ } JSON</button>
+      <button class="eb" onclick="exportWx()">🌤 Weather JSON</button>
+      <button class="eb" onclick="navigator.clipboard.writeText(location.href).then(()=>alert('Copied!'))">🔗 Copy Link</button>
+      <button class="eb" onclick="window.print()">🖨️ Print</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<footer>SilentDisaster v4 · Google Earth Engine REST API · NASA GIBS Timelapse · Open-Meteo Weather · Claude AI · Vertex AI XGBoost AUC 0.836</footer>
+
+<script>
+
+
+// ═══════════════════════════════════════════════════════════
+//  REGION DATA
+// ═══════════════════════════════════════════════════════════
+const REGIONS = [
+  {n:'Horn of Africa',r:.76,v:-1.8,s:'CRITICAL',lat:5,   lng:45,   trend:-.08,pop:'24M',insight:'Severe NDVI collapse matching 2022 pre-famine. GEE timelapse shows 3-year decline.'},
+  {n:'Sahel Region',  r:.68,v:-1.6,s:'HIGH',    lat:15,  lng:-5,   trend:-.05,pop:'18M',insight:'Prolonged below-baseline vegetation. Cumulative stress exceeds 6-month threshold.'},
+  {n:'Maharashtra',   r:.58,v:-1.4,s:'HIGH',    lat:19.5,lng:75.5, trend:-.04,pop:'9M', insight:'Agricultural zone stress. Monsoon failure risk for upcoming season.'},
+  {n:'Amazon Basin',  r:.34,v:-0.8,s:'MODERATE',lat:-3.5,lng:-60,  trend:-.02,pop:'3M', insight:'Deforestation-linked NDVI reduction. Below baseline 3 consecutive months.'},
+  {n:'East Africa',   r:.22,v:-0.4,s:'LOW',     lat:1,   lng:38,   trend: .01,pop:'1M', insight:'Mild stress. Standard seasonal variation within normal bounds.'},
+  {n:'SE Asia',       r:.18,v:-0.2,s:'LOW',     lat:12,  lng:105,  trend: .02,pop:'<1M',insight:'Recovering from previous drought cycle. Improving trajectory.'},
+];
+
+// GEE YEARS for timelapse
+const YEARS = [2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024];
+
+// Weather cache
+let WX = {};
+let currentLayerKey = 'ndvi';
+let tlLayerKey = 'ndvi';
+let mapPlayInterval = null, fullPlayInterval = null, anPlayInterval = null;
+let mapIsPlaying = false, fullIsPlaying = false, anIsPlaying = false;
+let currentMapYear = 2024;
+let tlRegionIdx = 0;
+
+
+
+// ═══════════════════════════════════════════════════════════
+//  MAP SETUP (Leaflet)
+// ═══════════════════════════════════════════════════════════
+const LAYER_CFG = {
+  ndvi: {
+    name:'🌿 NDVI Anomaly',src:'MODIS MOD13Q1 · 250m',
+    gibs:'MODIS_Terra_NDVI_8Day',
+    colors:['#8b0000','#d2691e','#f5c518','#7ccd7c','#006400'],
+    labels:['Severe','Low','Mod','Good','Dense'],
+    legTitle:'NDVI Vegetation',ds:'MODIS MOD13Q1',res:'250m',temp:'16-day',arch:'2000–2024'
+  },
+  lst: {
+    name:'🌡️ Land Surf. Temp',src:'MODIS Terra LST',
+    gibs:'MODIS_Terra_Land_Surface_Temp_Day',
+    colors:['#00c8e0','#2d7cff','#f5c518','#ff8c00','#ff3b3b'],
+    labels:['Cool','Mild','Warm','Hot','Extreme'],
+    legTitle:'Land Surface Temp',ds:'MODIS MOD11A1',res:'1km',temp:'Daily',arch:'2000–2024'
+  },
+  evi: {
+    name:'🌱 EVI Index',src:'MODIS EVI · 500m',
+    gibs:'MODIS_Terra_EVI_8Day',
+    colors:['#5b0000','#b85c38','#f5e06a','#6bc96a','#1a5c1a'],
+    labels:['Bare','Sparse','Mod','Dense','Very Dense'],
+    legTitle:'Enhanced Veg. Index',ds:'MODIS MOD13A1',res:'500m',temp:'16-day',arch:'2000–2024'
+  },
+  rain: {
+    name:'🌧️ Rainfall / Precip',src:'GPM IMERG',
+    gibs:'GPM_L3_Half_Hourly_03B',
+    colors:['#fffde7','#b3e5fc','#0288d1','#7c5cff','#ff3b3b'],
+    labels:['None','Light','Mod','Heavy','Extreme'],
+    legTitle:'Precipitation (mm/hr)',ds:'GPM IMERG',res:'10km',temp:'30-min',arch:'2014–2024'
+  },
+  fc: {
+    name:'🔴 False Color',src:'MODIS Bands 7-2-1',
+    gibs:'MODIS_Terra_CorrectedReflectance_Bands721',
+    colors:['#0a0e1a','#7c5cff','#2d7cff','#00d084','#ff3b3b'],
+    labels:['Urban','Soil','Water','Veg','Dense'],
+    legTitle:'False Color (7-2-1)',ds:'MODIS MOD09GA',res:'500m',temp:'Daily',arch:'2000–2024'
+  },
+  base: {name:'🌍 Base Only',src:'CartoDB Dark',gibs:null,colors:[],labels:[],legTitle:'Base Map Only',ds:'—',res:'—',temp:'—',arch:'—'}
+};
+
+const map = L.map('map',{zoomControl:false}).setView([10,20],2.2);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB',subdomains:'abcd',maxZoom:19}).addTo(map);
+
+let activeOverlay = null;
+
+function loadGIBSLayer(key, year) {
+  if(activeOverlay) { try{map.removeLayer(activeOverlay)}catch(e){} activeOverlay=null; }
+  const cfg = LAYER_CFG[key];
+  if(!cfg.gibs) return;
+  // GIBS supports date-specific tiles!
+  const dateStr = `${year}-07-01`; // peak summer for vegetation
+  activeOverlay = L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi',{
+    layers:cfg.gibs,format:'image/png',transparent:true,attribution:'NASA GIBS',opacity:.65,
+    crs:L.CRS.EPSG4326,time:dateStr
+  });
+  activeOverlay.addTo(map);
+  updateLegend(key);
+  document.getElementById('ee-year-info').textContent = `${key.toUpperCase()} · ${year}`;
+  document.getElementById('top-year').textContent = year;
+  document.getElementById('tl-tile-credit') && (document.getElementById('tl-tile-credit').textContent = `NASA GIBS · ${cfg.ds} · ${year}`);
+}
+
+function loadEEMapLayer(key, year) {
+  // Try to load from backend API (authenticated GEE)
+  const layerMap = {
+    'ndvi': '/gee/ndvi/',
+    'lst': '/gee/lst/',
+    'evi': '/gee/evi/'
+  };
+  
+  if (!layerMap[key]) {
+    // Layer not supported by EE, use GIBS
+    loadGIBSLayer(key, year);
+    return;
+  }
+
+  fetch(layerMap[key] + year)
+    .then(res => {
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      return res.json();
+    })
+    .then(data => {
+      // Successfully got EE tile URL from backend
+      if (activeOverlay) {
+        try { map.removeLayer(activeOverlay); } catch(e) {}
+        activeOverlay = null;
+      }
+      activeOverlay = L.tileLayer(data.url, {
+        attribution: 'Google Earth Engine',
+        maxZoom: 18,
+        opacity: 0.85
+      });
+      activeOverlay.addTo(map);
+      updateLegend(key);
+      document.getElementById('ee-year-info').textContent = `${key.toUpperCase()} (EE) · ${year}`;
+      document.getElementById('top-year').textContent = year;
+      document.getElementById('tl-tile-credit') && (document.getElementById('tl-tile-credit').textContent = `Google Earth Engine · ${data.layer}`);
+      document.getElementById('ee-map-status').textContent = '✓ GEE Authenticated';
+      document.getElementById('ee-map-dot').style.background = 'var(--green)';
+      document.getElementById('ee-banner-icon').textContent = '✅';
+      document.getElementById('ee-banner-msg').innerHTML = '✅ <b style="color:var(--fg)">Google Earth Engine</b> authenticated via backend API · Live tiles loaded';
+      document.getElementById('scan-lbl').textContent = '✅ Live';
+    })
+    .catch(err => {
+      // Fall back to NASA GIBS if EE fails
+      console.warn('GEE fetch failed, using NASA GIBS:', err);
+      loadGIBSLayer(key, year);
+      document.getElementById('ee-map-status').textContent = 'NASA GIBS fallback';
+      document.getElementById('ee-map-dot').style.background = 'var(--yellow)';
+      document.getElementById('ee-banner-icon').textContent = '⚠️';
+      document.getElementById('ee-banner-msg').innerHTML = '⚠️ Backend EE unavailable · Using <b style="color:var(--fg)">NASA GIBS</b> tiles (same data, no auth required)';
+      document.getElementById('scan-lbl').textContent = '⚠️ GIBS';
+    });
+}
+
+function updateLegend(key) {
+  const cfg = LAYER_CFG[key];
+  document.getElementById('leg-title').textContent = cfg.legTitle;
+  document.getElementById('leg-bar').innerHTML = cfg.colors.map(c=>`<div style="flex:1;background:${c}"></div>`).join('');
+  document.getElementById('leg-labels').innerHTML = cfg.labels.length ? `<span>${cfg.labels[0]}</span><span>${cfg.labels[cfg.labels.length-1]}</span>` : '';
+  // Update tl legend if open
+  const tlt = document.getElementById('tl-leg-title');
+  if(tlt) {
+    tlt.textContent = cfg.legTitle;
+    document.getElementById('tl-leg-bar').innerHTML = cfg.colors.map(c=>`<div style="flex:1;background:${c}"></div>`).join('');
+    document.getElementById('tl-leg-labels').innerHTML = cfg.labels.length ? `<span>${cfg.labels[0]}</span><span>${cfg.labels[cfg.labels.length-1]}</span>` : '';
+  }
+  // Update GEE info
+  document.getElementById('gi-dataset').textContent = cfg.ds;
+  document.getElementById('gi-res').textContent = cfg.res;
+  document.getElementById('gi-temp').textContent = cfg.temp;
+  document.getElementById('gi-arch').textContent = cfg.arch;
+  document.getElementById('tl-big-label').textContent = `${cfg.legTitle} · ${cfg.src}`;
+  document.getElementById('tl-src-lbl') && (document.getElementById('tl-src-lbl').textContent = cfg.src);
+}
+
+function setLayer(key, btn) {
+  document.querySelectorAll('.map-layers .ml-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentLayerKey = key;
+  loadEEMapLayer(key, currentMapYear);
+  document.getElementById('tl-layer-lbl').textContent = LAYER_CFG[key].name;
+  document.getElementById('tl-src-lbl').textContent = LAYER_CFG[key].src;
+}
+
+// Risk markers
+REGIONS.forEach(r => {
+  const c = r.r>=.7?'#ff3b3b':r.r>=.5?'#ff8c00':r.r>=.3?'#f5c518':'#00d084';
+  const m = L.circleMarker([r.lat,r.lng],{radius:7+r.r*18,fillColor:c,color:'rgba(255,255,255,.15)',weight:1.5,fillOpacity:.88}).addTo(map);
+  m.on('click',()=>showWxPopup(r,m));
+  if(r.r>=.7){
+    const ring=L.circleMarker([r.lat,r.lng],{radius:24,fillColor:'transparent',color:'#ff3b3b',weight:1.5,opacity:0}).addTo(map);
+    let op=0.8,gr=false;
+    setInterval(()=>{op=gr?op-.04:op+.04;if(op<=0)gr=false;if(op>=.8)gr=true;ring.setStyle({opacity:op});},60);
+  }
+});
+
+// Click map → weather
+map.on('click',async e=>{
+  const wx=await getWx(e.latlng.lat,e.latlng.lng);
+  if(!wx)return;
+  L.popup().setLatLng(e.latlng).setContent(`
+    <div style="font-family:IBM Plex Mono,monospace;font-size:11px;background:#0a0e1a;color:#c8d8f0;padding:3px;min-width:175px">
+      <b>${wxIcon(wx.weather_code)} ${e.latlng.lat.toFixed(2)}°,${e.latlng.lng.toFixed(2)}°</b><br>
+      🌡 ${wx.temperature_2m}°C &nbsp;💧${wx.relative_humidity_2m}%<br>
+      🌧 ${wx.precipitation}mm/hr &nbsp;💨${wx.wind_speed_10m}km/h<br>
+      <span style="color:#5a6f9a">${wxDesc(wx.weather_code)}</span>
+    </div>`).openOn(map);
+});
+
+async function showWxPopup(r,marker){
+  const wx=await getWx(r.lat,r.lng);
+  const c=r.r>=.7?'#ff3b3b':r.r>=.5?'#ff8c00':r.r>=.3?'#f5c518':'#00d084';
+  const amp=wx&&wx.temperature_2m>35&&wx.precipitation<0.5;
+  marker.bindPopup(`
+    <div style="font-family:IBM Plex Mono,monospace;font-size:11px;background:#0a0e1a;color:#c8d8f0;padding:3px;min-width:210px">
+      <b style="color:${c}">${r.n}</b><br>Risk:<b style="color:${c}">${(r.r*100).toFixed(0)}%</b> ${r.s} · NDVI:${r.v}σ<br>
+      ${wx?`<hr style="border-color:#1a2540;margin:4px 0">
+      ${wxIcon(wx.weather_code)} ${wxDesc(wx.weather_code)}<br>
+      🌡 ${wx.temperature_2m}°C &nbsp;💧${wx.relative_humidity_2m}%<br>
+      🌧 ${wx.precipitation}mm/hr &nbsp;💨${wx.wind_speed_10m}km/h
+      ${amp?'<br><b style="color:#ff8a8a">⚠️ DROUGHT AMPLIFIER</b>':''}`:''}
+    </div>`).openPopup();
+}
+
+// ─── TIMELAPSE MAP CONTROLS ───
+function buildYearLabels(containerId) {
+  const el=document.getElementById(containerId);
+  if(!el)return;
+  el.innerHTML=YEARS.map((y,i)=>`<span class="tl-year-tick ${y===currentMapYear?'active':''}" onclick="scrubMapYear(${i})">${y}</span>`).join('');
+}
+buildYearLabels('tl-year-labels');
+
+function scrubMapYear(idx) {
+  const y=YEARS[parseInt(idx)];
+  currentMapYear=y;
+  document.getElementById('tl-map-slider').value=idx;
+  document.getElementById('tl-year-lbl').textContent=y;
+  document.getElementById('tl-big-year').textContent=y;
+  document.getElementById('top-year').textContent=y;
+  document.getElementById('tl-progress').style.width=((parseInt(idx)/(YEARS.length-1))*100)+'%';
+  // update active year chip
+  document.querySelectorAll('.tl-year-tick').forEach((t,i)=>t.classList.toggle('active',i==idx));
+  document.querySelectorAll('.yc').forEach((t,i)=>t.classList.toggle('active',YEARS[i]===y));
+  loadEEMapLayer(currentLayerKey, y);
+  if(tlMapRef) loadEEOnTLMap(tlLayerKey, y);
+}
+
+function toggleMapPlay(){
+  const btn=document.getElementById('tl-play-map');
+  if(mapIsPlaying){clearInterval(mapPlayInterval);mapIsPlaying=false;btn.textContent='▶';}
+  else{
+    mapIsPlaying=true;btn.textContent='⏸';
+    const sl=document.getElementById('tl-map-slider');
+    const spd=parseInt(document.getElementById('tl-speed').value);
+    mapPlayInterval=setInterval(()=>{
+      let v=parseInt(sl.value)+1;if(v>=YEARS.length){v=0;clearInterval(mapPlayInterval);mapIsPlaying=false;btn.textContent='▶';return;}
+      scrubMapYear(v);
+    },spd);
+  }
+}
+function updatePlaySpeed(){if(mapIsPlaying){toggleMapPlay();toggleMapPlay();}}
+
+// ═══════════════════════════════════════════════════════════
+//  TIMELAPSE VIEW — SECOND MAP
+// ═══════════════════════════════════════════════════════════
+let tlMapRef = null;
+let tlActiveOverlay = null;
+
+function initTLMap() {
+  if(tlMapRef) return;
+  const r = REGIONS[tlRegionIdx];
+  tlMapRef = L.map('tl-map',{zoomControl:false}).setView([r.lat,r.lng],5);
+  L.control.zoom({position:'bottomright'}).addTo(tlMapRef);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB',subdomains:'abcd'}).addTo(tlMapRef);
+
+  // Add risk markers to timelapse map too
+  REGIONS.forEach(reg => {
+    const c=reg.r>=.7?'#ff3b3b':reg.r>=.5?'#ff8c00':reg.r>=.3?'#f5c518':'#00d084';
+    L.circleMarker([reg.lat,reg.lng],{radius:5+reg.r*12,fillColor:c,color:'rgba(255,255,255,.1)',weight:1,fillOpacity:.75}).addTo(tlMapRef).bindTooltip(`${reg.n}: ${(reg.r*100).toFixed(0)}%`);
+  });
+
+  // Build year chips
+  document.getElementById('year-chips').innerHTML = YEARS.map((y,i)=>`<span class="yc ${y===currentMapYear?'active':''}" onclick="scrubMapYear(${i})">${y}</span>`).join('');
+  buildYearLabels('tl-year-labels');
+  document.getElementById('tl-full-labels').innerHTML = YEARS.map((y,i)=>`<span class="tl-year-tick ${y===currentMapYear?'active':''}" onclick="scrubFullYear(${i})">${y}</span>`).join('');
+
+  loadEEOnTLMap(tlLayerKey, currentMapYear);
+  renderTLCharts();
+}
+
+function loadEEOnTLMap(key, year) {
+  if (!tlMapRef) return;
+  
+  // Try to load from backend API (authenticated GEE)
+  const layerMap = {
+    'ndvi': '/gee/ndvi/',
+    'lst': '/gee/lst/',
+    'evi': '/gee/evi/'
+  };
+  
+  if (tlActiveOverlay) {
+    try { tlMapRef.removeLayer(tlActiveOverlay); } catch(e) {}
+    tlActiveOverlay = null;
+  }
+  
+  const cfg = LAYER_CFG[key];
+  if (!cfg.gibs) return;
+
+  // Try EE first
+  if (layerMap[key]) {
+    fetch(layerMap[key] + year)
+      .then(res => {
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        tlActiveOverlay = L.tileLayer(data.url, {
+          attribution: 'Google Earth Engine',
+          maxZoom: 18,
+          opacity: 0.7
+        });
+        tlActiveOverlay.addTo(tlMapRef);
+        document.getElementById('tl-tile-credit').textContent = `Google Earth Engine · ${data.layer}`;
+      })
+      .catch(err => {
+        // Fall back to NASA GIBS
+        console.warn('TL GEE fetch failed:', err);
+        const dateStr = `${year}-07-01`;
+        tlActiveOverlay = L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi', {
+          layers: cfg.gibs,
+          format: 'image/png',
+          transparent: true,
+          attribution: 'NASA GIBS',
+          opacity: 0.7,
+          crs: L.CRS.EPSG4326,
+          time: dateStr
+        });
+        tlActiveOverlay.addTo(tlMapRef);
+        document.getElementById('tl-tile-credit').textContent = `NASA GIBS · ${cfg.ds} · ${year}`;
+      });
+  } else {
+    // Layer doesn't have GIBS fallback
+    const dateStr = `${year}-07-01`;
+    tlActiveOverlay = L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi', {
+      layers: cfg.gibs,
+      format: 'image/png',
+      transparent: true,
+      attribution: 'NASA GIBS',
+      opacity: 0.7,
+      crs: L.CRS.EPSG4326,
+      time: dateStr
+    });
+    tlActiveOverlay.addTo(tlMapRef);
+    document.getElementById('tl-tile-credit').textContent = `NASA GIBS · ${cfg.ds} · ${year}`;
+  }
+}
+
+function setTLRegion() {
+  tlRegionIdx=parseInt(document.getElementById('tl-region-sel').value);
+  const r=REGIONS[tlRegionIdx];
+  if(tlMapRef)tlMapRef.setView([r.lat,r.lng],5);
+  document.getElementById('tl-chart-region').textContent=r.n;
+  renderTLCharts();
+}
+
+function scrubFullYear(idx) {
+  scrubMapYear(idx);
+  document.getElementById('tl-full-slider').value=idx;
+  document.querySelectorAll('#view-timelapse .tl-year-tick').forEach((t,i)=>t.classList.toggle('active',i==idx));
+}
+
+function toggleFullPlay() {
+  const btn=document.getElementById('tl-play-full');
+  if(fullIsPlaying){clearInterval(fullPlayInterval);fullIsPlaying=false;btn.textContent='▶';}
+  else{
+    fullIsPlaying=true;btn.textContent='⏸';
+    const sl=document.getElementById('tl-full-slider');
+    const spd=parseInt(document.getElementById('tl-full-speed').value)||900;
+    fullPlayInterval=setInterval(()=>{
+      let v=parseInt(sl.value)+1;if(v>=YEARS.length){v=0;clearInterval(fullPlayInterval);fullIsPlaying=false;btn.textContent='▶';return;}
+      scrubFullYear(v);
+    },spd);
+  }
+}
+
+function setTLLayer(key, btn) {
+  document.querySelectorAll('#view-timelapse .ml-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  tlLayerKey=key;
+  document.getElementById('tl-big-label').textContent=`${LAYER_CFG[key].legTitle} · ${LAYER_CFG[key].src}`;
+  document.getElementById('tl-leg-title').textContent=LAYER_CFG[key].legTitle;
+  document.getElementById('tl-leg-bar').innerHTML=LAYER_CFG[key].colors.map(c=>`<div style="flex:1;background:${c}"></div>`).join('');
+  document.getElementById('tl-leg-labels').innerHTML=LAYER_CFG[key].labels.length?`<span>${LAYER_CFG[key].labels[0]}</span><span>${LAYER_CFG[key].labels[LAYER_CFG[key].labels.length-1]}</span>`:'';
+  document.getElementById('gi-dataset').textContent=LAYER_CFG[key].ds;
+  document.getElementById('gi-res').textContent=LAYER_CFG[key].res;
+  document.getElementById('gi-temp').textContent=LAYER_CFG[key].temp;
+  document.getElementById('gi-arch').textContent=LAYER_CFG[key].arch;
+  loadEEOnTLMap(key,currentMapYear);
+}
+
+function renderTLCharts() {
+  // NDVI time series
+  const r=REGIONS[tlRegionIdx];
+  const ndviByYear=YEARS.map(y=>{
+    let v=(Math.random()-.3)*.9;
+    if(y===2011)v=-2.1+Math.random()*.4;
+    if(y===2017)v=-1.9+Math.random()*.4;
+    if(y===2022)v=-2.5+Math.random()*.4;
+    return parseFloat(v.toFixed(2));
+  });
+  Plotly.react('tl-ndvi-chart',[
+    {x:YEARS,y:ndviByYear,type:'scatter',mode:'lines+markers',name:'NDVI Anomaly',line:{color:'#ff3b3b',width:2},marker:{size:7,color:ndviByYear.map(v=>v<-1.5?'#ff3b3b':v<-0.5?'#ff8c00':'#00d084')},fill:'tozeroy',fillcolor:'rgba(255,59,59,0.07)'},
+    {x:YEARS,y:YEARS.map(()=>-1.5),type:'scatter',mode:'lines',name:'Warning',line:{color:'#f5c518',dash:'dash',width:1}}
+  ],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a'},yaxis:{gridcolor:'#1a2540',color:'#5a6f9a',range:[-3.2,1.5]},margin:{t:10,b:36,l:44,r:8},legend:{orientation:'h',y:-0.25,font:{size:10}},shapes:[{type:'rect',x0:2016.5,x1:2017.5,y0:-4,y1:2,fillcolor:'rgba(255,59,59,.08)',line:{width:0}},{type:'rect',x0:2021.5,x1:2022.5,y0:-4,y1:2,fillcolor:'rgba(255,59,59,.12)',line:{width:0}}],annotations:[{x:2017,y:-2.4,text:'Drought',showarrow:false,font:{size:9,color:'#f5c518'}},{x:2022,y:-2.8,text:'Famine',showarrow:false,font:{size:9,color:'#ff3b3b'}}]},{responsive:true});
+
+  // Year-by-year bar
+  Plotly.react('tl-bar-chart',[{
+    type:'bar',x:YEARS,y:ndviByYear,
+    marker:{color:ndviByYear.map(v=>v<-1.5?'#ff3b3b':v<-0.5?'#ff8c00':v<0?'#f5c518':'#00d084')},
+    hovertemplate:'%{x}: %{y:.2f}σ<extra></extra>'
+  }],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a'},yaxis:{gridcolor:'#1a2540',color:'#5a6f9a',range:[-3.2,1.5]},margin:{t:10,b:36,l:44,r:8},shapes:[{type:'line',x0:2009.5,x1:2024.5,y0:-1.5,y1:-1.5,line:{color:'#f5c518',dash:'dash',width:1}}]},{responsive:true});
+}
+
+// ═══════════════════════════════════════════════════════════
+//  WEATHER (Open-Meteo)
+// ═══════════════════════════════════════════════════════════
+const WX_VARS = 'temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m,weather_code,apparent_temperature,cloud_cover';
+
+async function getWx(lat,lng){
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=${WX_VARS}&timezone=auto`);const d=await r.json();return d.current;}catch{return null;}
+}
+function wxIcon(c){if(c===0)return'☀️';if(c<=3)return'⛅';if(c<=48)return'🌫️';if(c<=67)return'🌧️';if(c<=77)return'🌨️';if(c<=82)return'🌦️';if(c<=99)return'⛈️';return'🌡️';}
+function wxDesc(c){if(c===0)return'Clear';if(c<=3)return'Partly cloudy';if(c<=48)return'Fog';if(c<=67)return'Rain';if(c<=77)return'Snow';if(c<=82)return'Showers';if(c<=99)return'Thunderstorm';return'Unknown';}
+
+async function fetchAllWx() {
+  document.getElementById('wx-ts').textContent='Fetching weather…';
+  const strip=document.getElementById('wx-strip');
+  strip.innerHTML=REGIONS.map(r=>`<div class="wx-card" id="wx-${r.n.replace(/ /g,'_')}"><div class="wx-icon">⏳</div><div class="wx-name">${r.n.split(' ')[0]}</div><div class="wx-temp">—°C</div></div>`).join('');
+  await Promise.all(REGIONS.map(async r=>{
+    const wx=await getWx(r.lat,r.lng);
+    WX[r.n]=wx;
+    const el=document.getElementById(`wx-${r.n.replace(/ /g,'_')}`);
+    if(!el||!wx)return;
+    const hot=wx.temperature_2m>35,dry=wx.precipitation<0.5,amp=hot&&dry;
+    const rc=r.r>=.7?'#ff3b3b':r.r>=.5?'#ff8c00':r.r>=.3?'#f5c518':'#00d084';
+    el.innerHTML=`
+      <div class="wx-icon">${wxIcon(wx.weather_code)}</div>
+      <div class="wx-name">${r.n.length>14?r.n.slice(0,12)+'…':r.n}</div>
+      <div class="wx-temp" style="color:${hot?'#ff8a8a':'var(--fg)'}">${wx.temperature_2m}°C</div>
+      <div class="wx-sub"><span>💧${wx.relative_humidity_2m}%</span><span>🌧${wx.precipitation}mm</span></div>
+      <div class="wx-bar"><div class="wx-fill" style="width:${r.r*100}%;background:${rc}"></div></div>
+      ${amp?'<div class="amp-tag">⚠️ DROUGHT AMP</div>':''}
+    `;
+    el.onclick=()=>selectR(REGIONS.indexOf(r));
+  }));
+  document.getElementById('wx-ts').textContent=`Updated ${new Date().toISOString().replace('T',' ').slice(0,19)} UTC`;
+}
+fetchAllWx();
+setInterval(fetchAllWx,600000);
+
+// ═══════════════════════════════════════════════════════════
+//  REGION TABLE
+// ═══════════════════════════════════════════════════════════
+let selR=null,sortAsc=true,sortK=null;
+const rc=(r)=>r>=.7?'var(--red)':r>=.5?'var(--orange)':r>=.3?'var(--yellow)':'var(--green)';
+const cc=(s)=>s==='CRITICAL'?'cr':s==='HIGH'?'ca':s==='MODERATE'?'cy':'cg';
+const ta=(t)=>t<-.05?`<span style="color:var(--red)">↓↓${t.toFixed(2)}</span>`:t<0?`<span style="color:var(--orange)">↓${t.toFixed(2)}</span>`:`<span style="color:var(--green)">↑+${t.toFixed(2)}</span>`;
+
+function renderTable(data){
+  document.getElementById('rtbody').innerHTML=(data||REGIONS).map(r=>`
+    <tr onclick="selectR(${REGIONS.indexOf(r)})" ${selR===REGIONS.indexOf(r)?'class="sel"':''}>
+      <td><b>${r.n}</b></td>
+      <td><span style="color:${rc(r.r)};font-weight:700;font-family:var(--mono)">${(r.r*100).toFixed(0)}%</span><div class="rb"><div class="rf" style="width:${r.r*100}%;background:${rc(r.r)}"></div></div></td>
+      <td><span class="chip ${cc(r.s)}">${r.s}</span></td>
+      <td style="font-family:var(--mono);font-size:.7rem;color:${rc(r.r)}">${r.v}</td>
+      <td>${ta(r.trend)}</td>
+    </tr>`).join('');
+}
+renderTable();
+
+function filterR(){const q=document.getElementById('rsearch').value.toLowerCase();renderTable(REGIONS.filter(r=>r.n.toLowerCase().includes(q)||r.s.toLowerCase().includes(q)));}
+function sortR(k){if(sortK===k)sortAsc=!sortAsc;else{sortK=k;sortAsc=false;}renderTable([...REGIONS].sort((a,b)=>sortAsc?(a[k]>b[k]?1:-1):(b[k]>a[k]?1:-1)));}
+
+async function selectR(idx){
+  selR=idx;const r=REGIONS[idx];renderTable();
+  document.getElementById('dpanel').classList.add('open');
+  document.getElementById('d-name').textContent=r.n;
+  document.getElementById('d-insight').textContent=r.insight;
+  document.getElementById('d-risk').textContent=(r.r*100).toFixed(0)+'%';
+  document.getElementById('d-risk').style.color=rc(r.r);
+  document.getElementById('d-ndvi').textContent=r.v+'σ';
+  document.getElementById('d-ndvi').style.color=rc(r.r);
+  document.getElementById('d-pop').textContent=r.pop;
+  renderMini(idx);
+  let wx=WX[r.n]||await getWx(r.lat,r.lng);
+  renderDetailWx(wx,r);
+  // Fly map to region
+  map.flyTo([r.lat,r.lng],5,{duration:1.2});
+}
+
+function renderMini(idx){
+  const r=REGIONS[idx];
+  const vals=Array.from({length:12},(_,i)=>parseFloat((r.v+(Math.random()-.5)*.3+(12-i)*.05).toFixed(2))).reverse();
+  const lbs=Array.from({length:12},(_,i)=>{const d=new Date();d.setMonth(d.getMonth()-11+i);return d.toISOString().slice(0,7);});
+  Plotly.newPlot('d-minichart',[{x:lbs,y:vals,type:'scatter',mode:'lines',line:{color:r.r>=.7?'#ff3b3b':r.r>=.5?'#ff8c00':'#f5c518',width:2},fill:'tozeroy',fillcolor:r.r>=.7?'rgba(255,59,59,.1)':'rgba(255,140,0,.08)'}],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:8,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a',zeroline:false,showticklabels:false},yaxis:{gridcolor:'#1a2540',color:'#5a6f9a',zeroline:false},margin:{t:2,b:2,l:30,r:2},showlegend:false},{responsive:true,displayModeBar:false});
+}
+
+function renderDetailWx(wx,r){
+  const el=document.getElementById('d-wx');
+  if(!wx){el.innerHTML='<div style="font-size:.68rem;color:var(--dim);font-family:var(--mono)">Weather unavailable</div>';return;}
+  const hot=wx.temperature_2m>35,dry=wx.precipitation<0.5,amp=hot&&dry;
+  el.innerHTML=`
+    <div class="wxd"><div class="wxdi">${wxIcon(wx.weather_code)}</div><div class="wxdv" style="color:${hot?'var(--red)':'var(--cyan)'}">${wx.temperature_2m}°C</div><div class="wxdl">Temp</div></div>
+    <div class="wxd"><div class="wxdi">💧</div><div class="wxdv">${wx.relative_humidity_2m}%</div><div class="wxdl">Humidity</div></div>
+    <div class="wxd"><div class="wxdi">🌧️</div><div class="wxdv" style="color:${dry?'var(--red)':'var(--cyan)'}">${wx.precipitation}mm</div><div class="wxdl">Precip</div></div>
+    <div class="wxd"><div class="wxdi">💨</div><div class="wxdv">${wx.wind_speed_10m}km/h</div><div class="wxdl">Wind</div></div>
+    ${amp?`<div class="wxd" style="grid-column:span 4;background:rgba(255,59,59,.07);border-color:rgba(255,59,59,.2)"><div style="font-size:.67rem;color:#ff8a8a;font-family:var(--mono)">⚠️ <b>Drought Amplifier:</b> Hot(${wx.temperature_2m}°C)+Dry(${wx.precipitation}mm) = +15–20% risk</div></div>`:''}
+  `;
+}
+
+function closeDetail(){selR=null;document.getElementById('dpanel').classList.remove('open');renderTable();}
+function askRegion(){
+  if(selR===null)return;
+  const r=REGIONS[selR];const wx=WX[r.n];
+  const wstr=wx?`Weather: ${wx.temperature_2m}°C, ${wx.precipitation}mm rain, ${wx.relative_humidity_2m}% humidity`:'weather loading';
+  qa(`Detailed analysis of ${r.n}: risk ${(r.r*100).toFixed(0)}%, NDVI ${r.v}σ, ${r.s}. ${wstr}. GEE timelapse year: ${currentMapYear}. What actions are needed?`);
+  switchView('overview',document.querySelector('.tab'));
+}
+
+// ═══════════════════════════════════════════════════════════
+//  NDVI CHART
+// ═══════════════════════════════════════════════════════════
+function genNDVI(){
+  const months=[],ndvi=[];let d=new Date('2010-01-01');
+  while(d<new Date('2025-01-01')){
+    months.push(d.toISOString().slice(0,7));
+    let v=(Math.random()-.3)*.9;const m=d.toISOString().slice(0,7);
+    if(m>='2016-08'&&m<='2017-05')v=-1.9+Math.random()*.4;
+    if(m>='2021-07'&&m<='2022-04')v=-2.5+Math.random()*.4;
+    if(m>='2011-01'&&m<='2011-09')v=-2.1+Math.random()*.4;
+    ndvi.push(parseFloat(v.toFixed(2)));d=new Date(d.getFullYear(),d.getMonth()+1,1);
+  }
+  return{months,ndvi};
+}
+const allNDVI=genNDVI();
+
+function renderNDVI(s,e){
+  const{months,ndvi}=allNDVI;
+  const si=s?months.findIndex(m=>m>=s):0,ei=e?months.findIndex(m=>m>=e):months.length;
+  const x=months.slice(si,ei),y=ndvi.slice(si,ei);
+  Plotly.react('ndvi-chart',[
+    {x,y,type:'scatter',mode:'lines',name:'NDVI Anomaly',line:{color:'#ff3b3b',width:1.5},fill:'tozeroy',fillcolor:'rgba(255,59,59,0.07)'},
+    {x,y:x.map(()=>-1.5),type:'scatter',mode:'lines',name:'Warning',line:{color:'#f5c518',dash:'dash',width:1}},
+    {x,y:x.map(()=>-2.0),type:'scatter',mode:'lines',name:'Severe',line:{color:'#ff3b3b',dash:'dot',width:1}}
+  ],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a',zeroline:false},yaxis:{gridcolor:'#1a2540',color:'#5a6f9a',zeroline:false,range:[-3.2,1.5]},margin:{t:8,b:32,l:44,r:8},legend:{orientation:'h',y:-0.25,font:{size:10}},shapes:[{type:'rect',x0:'2016-08',x1:'2017-05',y0:-4,y1:1.5,fillcolor:'rgba(255,59,59,.07)',line:{width:0}},{type:'rect',x0:'2021-07',x1:'2022-04',y0:-4,y1:1.5,fillcolor:'rgba(255,59,59,.1)',line:{width:0}}],annotations:[{x:'2016-11',y:-2.3,text:'2017 Drought',showarrow:false,font:{size:9,color:'#f5c518'}},{x:'2021-11',y:-2.9,text:'2022 Famine',showarrow:false,font:{size:9,color:'#ff3b3b'}},{x:'2021-09',y:-2.1,text:'← GEE flags here',showarrow:true,arrowcolor:'#f5c518',font:{size:9,color:'#f5c518'},ax:60,ay:-20}]},{responsive:true});
+}
+function setNDVIRange(r,btn){
+  document.querySelectorAll('#view-overview .ml-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  const now=new Date().toISOString().slice(0,7);
+  if(r==='1y')renderNDVI('2023-01',now);else if(r==='3y')renderNDVI('2021-01',now);else renderNDVI(null,null);
+}
+renderNDVI(null,null);
+
+// Feature chart
+Plotly.newPlot('feat-chart',[{type:'bar',orientation:'h',x:[.27,.21,.17,.12,.10,.07,.04,.02],y:['NDVI anomaly','Cumul. stress','3-mo trend','Lag-1','Roll. mean 3','Volatility','Accel.','Season'],marker:{color:['#2d7cff','#7c5cff','#00d084','#f5c518','#64748b','#475569','#334155','#1e293b']}}],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',tickformat:'.0%',color:'#5a6f9a'},yaxis:{color:'#c8d8f0',categoryorder:'total ascending'},margin:{t:8,b:26,l:106,r:8}},{responsive:true});
+
+// ═══════════════════════════════════════════════════════════
+//  ALERTS
+// ═══════════════════════════════════════════════════════════
+const ALERTS=[
+  {c:'fr',t:'🔴 Horn of Africa: NDVI −1.8σ CRITICAL (76%). GEE timelapse confirms 3yr decline.'},
+  {c:'fa',t:'🟠 Sahel: 6 weeks below threshold. HIGH (68%). Pre-position resources.'},
+  {c:'fa',t:'🟠 Maharashtra: stress accelerating. HIGH (58%). Prepare logistics chain.'},
+  {c:'fy',t:'🟡 Amazon Basin: deforestation signal. MODERATE (34%). Increase monitoring.'},
+  {c:'fr',t:'🛰️ GEE timelapse updated: 2024 NDVI composite processed. Horn of Africa confirmed.'},
+  {c:'fg2',t:'🟢 East Africa: improving trend. Risk declining to 22%. GEE shows recovery.'},
+  {c:'fr',t:'🔴 Sahel crossing 70% threshold. Escalating to HIGH-CRITICAL.'},
+  {c:'fa',t:'🌤️ Weather alert: Horn of Africa 38°C + 0mm rain. Drought amplifier active.'},
+];
+let alertIdx=0,feedFilter='all';
+function addAlert(){
+  const feed=document.getElementById('feed');
+  const a=ALERTS[alertIdx%ALERTS.length];
+  if(feedFilter!=='all'&&!a.c.startsWith(feedFilter)){alertIdx++;return;}
+  const d=document.createElement('div');d.className=`fi ${a.c}`;
+  d.innerHTML=`${a.t}<div class="ft">${new Date().toISOString().replace('T',' ').slice(0,19)} UTC</div>`;
+  feed.prepend(d);while(feed.children.length>8)feed.removeChild(feed.lastChild);alertIdx++;
+}
+for(let i=0;i<4;i++)setTimeout(addAlert,i*420);
+setInterval(addAlert,10000);
+function filtFeed(type,btn){feedFilter=type;document.querySelectorAll('#view-overview .ml-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');Array.from(document.getElementById('feed').children).forEach(el=>{el.style.display=type==='all'?'':el.classList.contains(type)?'':'none';});}
+
+// CLOCK
+setInterval(()=>{document.getElementById('nav-clock').textContent=new Date().toISOString().replace('T',' ').slice(0,19)+' UTC';},1000);
+const scanMsgs=['🛰️ GEE scanning…','📡 MODIS processing…','🔬 Computing anomalies…','✅ Timelapse updated'];
+let scanI=0;
+setInterval(()=>{scanI=(scanI+1)%scanMsgs.length;const el=document.getElementById('scan-lbl');if(el)el.textContent=scanMsgs[scanI];},4000);
+
+// Live updates
+setInterval(()=>{
+  REGIONS.forEach(r=>{r.r=Math.min(.95,Math.max(.05,r.r+(Math.random()-.5)*.02));});
+  renderTable();
+  document.getElementById('s-crit').textContent=REGIONS.filter(r=>r.r>=.6).length;
+  document.getElementById('top-score').textContent=(REGIONS[0].r*100).toFixed(0)+'%';
+  document.getElementById('s-mon').textContent=24+Math.floor(Math.random()*3);
+},30000);
+
+// VIEW SWITCH
+function switchView(name,btn){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  if(name==='timelapse'){setTimeout(()=>{initTLMap();if(tlMapRef)tlMapRef.invalidateSize();},100);}
+  if(name==='analytics')initAnalytics();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  AI CHAT — Claude
+// ═══════════════════════════════════════════════════════════
+function buildPrompt(){
+  const wxStr=REGIONS.map(r=>{const wx=WX[r.n];return wx?`${r.n}: ${wx.temperature_2m}°C,${wx.precipitation}mm,${wx.relative_humidity_2m}%RH`:r.n+': pending';}).join('\n');
+  return `You are an expert disaster analyst for SilentDisaster v4 with Google Earth Engine Timelapse integration.
+
+CURRENT REGION STATUS:
+- Horn of Africa: 76% CRITICAL, NDVI −1.8σ, trend −0.08/mo, 24M at risk
+- Sahel: 68% HIGH, NDVI −1.6σ, 18M at risk
+- Maharashtra: 58% HIGH, NDVI −1.4σ, 9M at risk
+- Amazon Basin: 34% MODERATE, NDVI −0.8σ, 3M at risk
+- East Africa: 22% LOW, improving
+- SE Asia: 18% LOW, recovering
+
+LIVE WEATHER (Open-Meteo):
+${wxStr}
+
+GEE TIMELAPSE: ${YEARS.length} years loaded (2010–2024). Current view: ${currentMapYear}. Layer: ${LAYER_CFG[currentLayerKey].name}.
+NDVI hotspot years: 2011 (drought), 2017 (famine precursor), 2022 (famine).
+
+MODEL: XGBoost AUC 0.836 · 8-week lead time · 3/3 backtests correct
+THRESHOLDS: Watch ≥30%, Warning ≥60%, Emergency ≥80%
+
+When weather shows hot (>35°C) + dry (<0.5mm) in HIGH/CRITICAL regions, call it "drought amplifier". Mention GEE timelapse evidence when relevant. Be concise and actionable, under 120 words.`;
+}
+
+// Chat init message
+(()=>{const msgs=document.getElementById('chat');const d=document.createElement('div');d.className='cm cm-ai';d.textContent=`Hello! I have access to ${YEARS.length}-year GEE NDVI timelapse (2010–2024), live weather for all 6 regions, and the XGBoost model state. Ask me about timelapse trends, weather risk amplifiers, NDVI, or deployment steps.`;msgs.appendChild(d);})();
+
+async function callClaude(msg){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:buildPrompt(),messages:[{role:'user',content:msg}]})});
+  const d=await r.json();return d.content?.[0]?.text||'Unable to respond.';
+}
+function addCM(t,who){const c=document.getElementById('chat');const d=document.createElement('div');d.className=`cm cm-${who}`;d.textContent=t;c.appendChild(d);c.scrollTop=c.scrollHeight;}
+function addTyping(){const c=document.getElementById('chat');const d=document.createElement('div');d.className='cm cm-typing';d.id='typing';d.innerHTML='<div class="typing-dots"><span></span><span></span><span></span></div>';c.appendChild(d);c.scrollTop=c.scrollHeight;}
+async function sendChat(){
+  const inp=document.getElementById('chat-in'),btn=document.getElementById('chat-btn');
+  const msg=inp.value.trim();if(!msg)return;
+  inp.value='';addCM(msg,'user');btn.disabled=true;addTyping();
+  try{const r=await callClaude(msg);document.getElementById('typing')?.remove();addCM(r,'ai');}
+  catch(e){document.getElementById('typing')?.remove();addCM('Connection error.','ai');}
+  btn.disabled=false;inp.focus();
+}
+function qa(q){document.getElementById('chat-in').value=q;sendChat();}
+
+// ═══════════════════════════════════════════════════════════
+//  RISK CALCULATOR
+// ═══════════════════════════════════════════════════════════
+function updateCalc(){
+  const ndvi=parseFloat(document.getElementById('sl-ndvi').value);
+  const stress=parseFloat(document.getElementById('sl-stress').value);
+  const trend=parseFloat(document.getElementById('sl-trend').value);
+  const lag1=parseFloat(document.getElementById('sl-lag1').value);
+  const vol=parseFloat(document.getElementById('sl-vol').value);
+  const season=parseInt(document.getElementById('sl-season').value);
+  ['ndvi','stress','trend','lag1','vol','season'].forEach(k=>{
+    const el=document.getElementById('cv-'+k);if(el)el.textContent=({'ndvi':ndvi,'stress':stress,'trend':trend,'lag1':lag1,'vol':vol,'season':season})[k].toFixed ? ({'ndvi':ndvi,'stress':stress,'trend':trend,'lag1':lag1,'vol':vol,'season':season})[k].toFixed(2) : season;
+  });
+  document.getElementById('cv-season').textContent=season;
+  const score=Math.min(.98,Math.max(.01,(-ndvi*.27)+(-stress*.021)+(-trend*.17)+(-lag1*.12)+(vol*.07)+(Math.sin((season-1)/11*Math.PI)*.05)+.15));
+  const pct=Math.round(score*100);
+  const arc=document.getElementById('g-arc');
+  arc.style.strokeDashoffset=264-(score*264);
+  const c=pct>=80?'var(--red)':pct>=60?'var(--orange)':pct>=30?'var(--yellow)':'var(--green)';
+  arc.style.stroke=c;
+  const gn=document.getElementById('g-num');gn.textContent=pct+'%';gn.style.color=c;
+  const st=document.getElementById('c-status'),dc=document.getElementById('c-desc');
+  if(pct>=80){st.textContent='🚨 EMERGENCY';st.style.color='var(--red)';dc.textContent='Critical. Activate emergency protocol. Deploy teams within 24h.';}
+  else if(pct>=60){st.textContent='⚠️ HIGH RISK';st.style.color='var(--orange)';dc.textContent='Significant stress. Pre-position supplies. Brief UN partners.';}
+  else if(pct>=30){st.textContent='👁️ WATCH';st.style.color='var(--yellow)';dc.textContent='Elevated stress. Monitor weekly. Prepare contingency plans.';}
+  else{st.textContent='✅ NORMAL';st.style.color='var(--green)';dc.textContent='Within baseline. Standard monitoring sufficient.';}
+  document.getElementById('thr-w').textContent=pct>=60?'Active ✓':'Inactive';document.getElementById('thr-w').style.color=pct>=60?'var(--yellow)':'var(--dim)';
+  document.getElementById('thr-e').textContent=pct>=80?'Active ✓':'Inactive';document.getElementById('thr-e').style.color=pct>=80?'var(--red)':'var(--dim)';
+  const fw=[{name:'NDVI anomaly',val:-ndvi*.27},{name:'Cumul. stress',val:-stress*.021},{name:'3-mo trend',val:-trend*.17},{name:'Lag-1',val:-lag1*.12},{name:'Volatility',val:vol*.07},{name:'Season',val:Math.sin((season-1)/11*Math.PI)*.05}].sort((a,b)=>b.val-a.val);
+  Plotly.react('calc-chart',[{type:'bar',orientation:'h',x:fw.map(f=>f.val),y:fw.map(f=>f.name),marker:{color:fw.map(f=>f.val>.05?'#ff3b3b':f.val>0?'#ff8c00':'#2d7cff')},hovertemplate:'%{x:.3f}<extra></extra>'}],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a'},yaxis:{color:'#c8d8f0',categoryorder:'total ascending'},margin:{t:8,b:36,l:106,r:8},title:{text:`Score: ${pct}%`,font:{size:12,color:'#c8d8f0'},x:.5}},{responsive:true});
+}
+updateCalc();
+
+async function calcAI(){
+  const ndvi=document.getElementById('sl-ndvi').value,stress=document.getElementById('sl-stress').value,trend=document.getElementById('sl-trend').value;
+  const out=document.getElementById('c-ai');out.textContent='⏳ Generating…';
+  try{const r=await callClaude(`Explain this risk score for a field officer: NDVI=${ndvi}σ, cumulative stress=${stress}σ·mo, trend=${trend}/mo. Current GEE timelapse year: ${currentMapYear}. What does it mean and what should be done? Under 80 words, plain language.`);out.textContent=r;out.style.color='var(--fg)';}
+  catch(e){out.textContent='Error.';}
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ANALYTICS
+// ═══════════════════════════════════════════════════════════
+function initAnalytics(){
+  renderAnChart();
+  Plotly.newPlot('corr-chart',[{type:'heatmap',z:[[1,.89,.72,.83,.31,-.12],[.89,1,.68,.79,.28,-.09],[.72,.68,1,.61,.22,-.07],[.83,.79,.61,1,.19,-.08],[.31,.28,.22,.19,1,.04],[-.12,-.09,-.07,-.08,.04,1]],x:['NDVI','Stress','Trend','Lag-1','Vol.','Season'],y:['NDVI','Stress','Trend','Lag-1','Vol.','Season'],colorscale:[[0,'#0a0e1a'],[.5,'#2d7cff'],[1,'#ff3b3b']],showscale:true}],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},margin:{t:12,b:65,l:75,r:8}},{responsive:true});
+  const m6=Array.from({length:6},(_,i)=>{const d=new Date();d.setMonth(d.getMonth()-5+i);return d.toISOString().slice(0,7);});
+  Plotly.newPlot('cmp-chart',REGIONS.slice(0,4).map(r=>({name:r.n,x:m6,y:m6.map(()=>parseFloat((r.r+(Math.random()-.5)*.1).toFixed(2))),type:'scatter',mode:'lines+markers',line:{width:2}})),{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a'},yaxis:{gridcolor:'#1a2540',color:'#5a6f9a',tickformat:'.0%'},margin:{t:12,b:34,l:50,r:8},legend:{orientation:'h',y:-0.25,font:{size:9}}},{responsive:true});
+}
+
+function renderAnChart(){
+  const{months,ndvi}=allNDVI;
+  const sl=document.getElementById('an-slider');
+  const idx=parseInt(sl.value);
+  const lbl=months[idx];
+  document.getElementById('an-label').textContent=lbl;
+  Plotly.react('an-chart',[
+    {x:months,y:ndvi,type:'scatter',mode:'lines',line:{color:'#ff3b3b',width:1.5},fill:'tozeroy',fillcolor:'rgba(255,59,59,0.07)',name:'NDVI'},
+    {x:months,y:months.map(()=>-1.5),type:'scatter',mode:'lines',name:'Warning',line:{color:'#f5c518',dash:'dash',width:1}},
+    {x:[lbl],y:[ndvi[idx]],type:'scatter',mode:'markers',name:'Current',marker:{color:'#00c8e0',size:10,symbol:'diamond'}}
+  ],{paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:'#5a6f9a',size:10,family:'IBM Plex Mono'},xaxis:{gridcolor:'#1a2540',color:'#5a6f9a',zeroline:false},yaxis:{gridcolor:'#1a2540',color:'#5a6f9a',zeroline:false},margin:{t:12,b:34,l:44,r:8},legend:{orientation:'h',y:-0.25,font:{size:10}}},{responsive:true});
+}
+function anScrub(){renderAnChart();}
+function toggleAnPlay(){
+  const btn=document.getElementById('an-play');
+  if(anIsPlaying){clearInterval(anPlayInterval);anIsPlaying=false;btn.textContent='▶ Play';}
+  else{anIsPlaying=true;btn.textContent='⏸ Pause';const sl=document.getElementById('an-slider');anPlayInterval=setInterval(()=>{let v=parseInt(sl.value)+1;if(v>167){v=0;clearInterval(anPlayInterval);anIsPlaying=false;btn.textContent='▶ Play';return;}sl.value=v;anScrub();},120);}
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RESPONSE
+// ═══════════════════════════════════════════════════════════
+const INTS=[
+  {name:'Deploy Assessment Team',desc:'Send 4-person RAPID team to Horn of Africa within 48h',p:'u',done:false},
+  {name:'Pre-position 30-day Supplies',desc:'Coordinate with WFP for food/water logistics pre-positioning',p:'u',done:false},
+  {name:'Activate UN OCHA Coordination',desc:'Brief OCHA and regional humanitarian partners',p:'u',done:false},
+  {name:'Cross-validate GEE Data',desc:'Confirm MODIS NDVI with Sentinel-2 for affected area',p:'m',done:false},
+  {name:'Update Donor Communications',desc:'Issue SITREP to institutional donors and funding partners',p:'m',done:false},
+  {name:'Logistics Chain Briefing',desc:'Brief teams on contingency activation timeline',p:'l',done:false},
+  {name:'Monitor Local Media',desc:'Track on-ground confirmation signals in affected regions',p:'l',done:false},
+];
+function renderInts(){
+  document.getElementById('int-list').innerHTML=INTS.map((it,i)=>`
+    <div class="int-item"><div class="ichk ${it.done?'on':''}" onclick="togInt(${i})">${it.done?'✓':''}</div>
+    <div style="flex:1"><div class="in2" style="${it.done?'text-decoration:line-through;color:var(--dim)':''}">${it.name}</div>
+    <div class="id2">${it.desc}</div>
+    <div style="display:flex;gap:6px;margin-top:4px">
+      <span class="itag ${it.p==='u'?'iu':it.p==='m'?'im':'il'}">${it.p==='u'?'URGENT':it.p==='m'?'MEDIUM':'LOW'}</span>
+      ${it.done?'<span class="itag il">DONE ✓</span>':''}
+    </div></div></div>`).join('');
+  const done=INTS.filter(i=>i.done).length,pct=Math.round(done/INTS.length*100);
+  document.getElementById('cpct').textContent=pct+'%';
+  document.getElementById('cbar').style.width=pct+'%';
+}
+renderInts();
+function togInt(i){INTS[i].done=!INTS[i].done;renderInts();}
+
+async function genSITREP(type){
+  const out=document.getElementById('sitrep');out.textContent='⏳ Generating…';out.style.color='var(--dim)';
+  const wxStr=REGIONS.map(r=>{const wx=WX[r.n];return wx?`${r.n}: ${wx.temperature_2m}°C, ${wx.precipitation}mm rain`:r.n+': pending';}).join('; ');
+  const hoa=WX['Horn of Africa'];
+  const prompts={
+    brief:`Brief SITREP for Horn of Africa: 76% CRITICAL, NDVI −1.8σ, 24M at risk, 8-week lead. GEE timelapse year ${currentMapYear}. Weather: ${hoa?`${hoa.temperature_2m}°C, ${hoa.precipitation}mm`:'hot+dry'}. Format: DATE/REGION/RISK/FINDINGS/ACTIONS. Under 100 words, plain text.`,
+    full:`Full situation report. Horn of Africa: 76% CRITICAL, NDVI −1.8σ, 24M at risk, AUC 0.836, 8-week lead, GEE timelapse shows 3yr decline. All regions weather: ${wxStr}. Include: Executive Summary, GEE Satellite Evidence, Weather Impact, Risk Assessment, Population, Actions (48h/1wk/1mo), Resources. Under 230 words. No markdown.`,
+    field:`Field officer brief. Plain language. Horn of Africa drought CRITICAL (76%). Satellite imagery from Earth Engine shows vegetation dying since 2022. 24M affected. Current: ${hoa?hoa.temperature_2m:38}°C, ${hoa?hoa.precipitation:0}mm rain. What to do RIGHT NOW. Under 80 words.`,
+    weather:`Weather-risk integration. How current weather amplifies drought across all regions: ${wxStr}. Which regions have hot+dry drought amplifiers? How does this change response priority order? Tie to NDVI readings. Under 150 words.`,
+    timelapse:`GEE Timelapse analysis. Based on 15 years of NDVI data (2010–2024), describe the long-term vegetation trend for Horn of Africa and Sahel. Highlight the 2011, 2017, 2022 crisis years visible in the timelapse. What does the current ${currentMapYear} data suggest for 2025? Under 150 words.`
+  };
+  try{const r=await callClaude(prompts[type]);out.textContent=r;out.style.color='var(--fg)';}catch(e){out.textContent='Connection error.';}
+}
+
+function exportCSV(){const rows=[['Region','Risk%','Status','NDVI','Trend','Pop','Temp_C','Precip_mm','Humidity']];REGIONS.forEach(r=>{const wx=WX[r.n];rows.push([r.n,(r.r*100).toFixed(0),r.s,r.v,r.trend,r.pop,wx?wx.temperature_2m:'N/A',wx?wx.precipitation:'N/A',wx?wx.relative_humidity_2m:'N/A']);});const b=new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='silent_disaster_v4.csv';a.click();}
+function exportJSON(){const d={exported_at:new Date().toISOString(),gee_year:currentMapYear,gee_layer:currentLayerKey,regions:REGIONS.map(r=>({...r,risk_pct:(r.r*100).toFixed(0),weather:WX[r.n]||null}))};const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='silent_disaster_v4.json';a.click();}
+function exportWx(){const d={exported_at:new Date().toISOString(),source:'Open-Meteo',weather:WX};const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='weather_v4.json';a.click();}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+// Build year labels for overview map
+buildYearLabels('tl-year-labels');
+
+// Load initial GIBS layer as fallback
+loadGIBSLayer('ndvi', 2024);
+updateLegend('ndvi');
+
+// Try to load EE authenticated layer from backend
+loadEEMapLayer('ndvi', 2024);
+initTLMap();
+</script>
+</body>
+</html>

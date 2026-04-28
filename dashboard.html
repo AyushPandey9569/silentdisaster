@@ -282,8 +282,8 @@ footer{text-align:center;padding:13px;color:var(--hint);font-size:.58rem;border-
 
   <!-- EE auth status banner -->
   <div id="ee-banner" style="background:var(--raised);border:1px solid var(--rim);border-radius:9px;padding:10px 16px;margin-bottom:13px;display:flex;align-items:center;gap:11px;font-size:.69rem;font-family:var(--mono)">
-    <span style="font-size:1.1rem">🛰️</span>
-    <span id="ee-banner-msg" style="flex:1;color:var(--dim)">Authenticating with <b style="color:var(--fg)">Google Earth Engine</b> service account…</span>
+    <span style="font-size:1.1rem" id="ee-banner-icon">🛰️</span>
+    <span id="ee-banner-msg" style="flex:1;color:var(--dim)">Loading <b style="color:var(--fg)">Google Earth Engine</b> tiles from backend…</span>
     <span id="ee-banner-time" style="color:var(--hint);font-size:.57rem"></span>
   </div>
 
@@ -324,7 +324,7 @@ footer{text-align:center;padding:13px;color:var(--hint);font-size:.58rem;border-
   <div class="row c21">
     <div class="card" style="padding:16px 16px 0">
       <div class="ct"><span class="dot" style="background:var(--blue)"></span>🛰️ GEE Live Map — NDVI / LST / EVI Layers
-        <span style="margin-left:auto;font-size:.58rem;color:var(--cyan)" id="scan-lbl">🛰️ Scanning…</span>
+        <span style="margin-left:auto;font-size:.58rem;color:var(--cyan)" id="scan-lbl">🛰️ Loading…</span>
       </div>
       <div id="gee-map-wrap">
         <div id="map"></div>
@@ -339,8 +339,8 @@ footer{text-align:center;padding:13px;color:var(--hint);font-size:.58rem;border-
         </div>
         <!-- EE info top left -->
         <div class="map-ee-info" id="map-ee-info">
-          <div class="ee-info-row"><span id="ee-map-dot" style="width:7px;height:7px;border-radius:50%;background:var(--yellow);animation:blink .9s infinite;display:inline-block"></span><span id="ee-map-status" style="color:var(--dim)">Authenticating…</span></div>
-          <div class="ee-info-row" style="color:var(--hint);font-size:.57rem" id="ee-map-detail">service account JWT</div>
+          <div class="ee-info-row"><span id="ee-map-dot" style="width:7px;height:7px;border-radius:50%;background:var(--yellow);animation:blink .9s infinite;display:inline-block"></span><span id="ee-map-status" style="color:var(--dim)">Backend loading…</span></div>
+          <div class="ee-info-row" style="color:var(--hint);font-size:.57rem" id="ee-map-detail">API v4 authenticated</div>
           <div id="ee-year-info" style="color:var(--cyan);font-size:.62rem;font-weight:700;margin-top:2px"></div>
         </div>
         <!-- Legend -->
@@ -688,41 +688,7 @@ footer{text-align:center;padding:13px;color:var(--hint);font-size:.58rem;border-
 <footer>SilentDisaster v4 · Google Earth Engine REST API · NASA GIBS Timelapse · Open-Meteo Weather · Claude AI · Vertex AI XGBoost AUC 0.836</footer>
 
 <script>
-// ═══════════════════════════════════════════════════════════
-//  SERVICE ACCOUNT (from uploaded JSON)
-// ═══════════════════════════════════════════════════════════
-const SA = {
-  client_email: 'gee-access@silent-disaster.iam.gserviceaccount.com',
-  project_id:   'silent-disaster',
-  private_key:  `-----BEGIN PRIVATE KEY-----
-MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCxQdI+QiivApG1
-3BaF01gdzaIgqPHZg687uCTbCf/l7nr40SK+oGQWSTa2bWvPjiPzM45kXLN+BO5S
-mABzsS5Z41mm+95WXbiYAWvkruTDG0NsHfXi3tuYIXHPWWG3fXbbE05xJMIb/zz0
-k3DPvJymVNO94U8GZhWpZHVG7lfR+EbhzVBhowBc/g4MJBxdN7CdL9WhRo52Czfy
-liqrZOmg5eQh4/Q8JzVkCv2FNP8AZaj3952a50cE6Q273i1pftLwrJQI0XLaQDaC
-7UanV+UfRL7yk0Q2n9Gixgacld6LH/hi9+o+fDLetw6Hd57L6lkrfvGSuBTAWVST
-+6wYjkGZAgMBAAECggEABrgYRGBlIuctx09Bsk512WFdWzAURNrDRnf/O6dYIirl
-Ue+5ibDSQm8Bii5BJzO75KDobaD+89CziQF2iOwnNeSSliwXfD4evHJXWOqRRN0Q
-c/V5x+ELQWvJIONCOz6gBgNoFo1eZ0nIUXwSS2mapYpzIVA8WuF9QjfK40avIQgg
-XQNsaTbJ23Qbkvso0A8QC4BzYRRAFKTGHuwqx7uOzyiFtJM0alXdArYQuUWSy9zz
-lYuXiOcMLUv1iXLtw6yQ/Xl9H3FQKmEnSma3HrjxwSHpezgnZ7adMnmoMtAm8qmI
-Ywm7jKmCquQwtHlNx7ZwdPHON/4NLYu+V/XQ4Xvz9QKBgQDcVk6e5/toMRyyqGMS
-+qBHwlWzwyp4pJOJmtApDsiISLn1aGyi30otlu11FSKI4YXIM7hxFwz37c2jTv8y
-9AHfBwGC2XQKDeRlGZ6PoiWYaFCHvu38n/nPhfDw0ekEAAEKsZYBJo4Cuj/v2ihs
-m/t1pOeTrwKgfRte6wktFXWX7QKBgQDN8n0hKphpv6F2sEUQXrbUMyPTIov67u3G
-IIJpL8GNCnA3d5nkTole0ZB9tjE27qXQsPVbTMpNZ+9ntDXaRW7eoP61EOuhw783
-mtJvdYN0C7h2DFgb1P3DjXRUbEWSTJ+bK0BpF2i0kh/TxOGGiASC+wkdwx4Oq//o
-3GDNCntC3QKBgQCShGHrkV/AvUfUFd0r9bU3gqbyzskjSG1Dh8r8QnRfC918r1/u
-PoVZI4/r144Lb8xCgQIZUbax91RTUGirPU8xO7tpg6iCNxK1l/+0i6JsYpGKcxBW
-eRrpQKwjt7I3krken1Ccm0K71ZZGrM9MybzBUlMcBbi9d/QHfkuvyyFTAYKBgFD/
-/pb82dU9uZOk4IT/u4jaVEzGWafoMTyrrJ8SWV3PrTMjpzNUcFMKuXm4HsMsOatK
-7jVqjmbDajWvez7N8D0/tO4iKYsGIj8MdZfA8GLD+Vj0ofLQYr529DoAG5ze5idx
-a3Pp8RSUJFB2Lv1qoduiQIOkKj47B/veMXRzmudBAoGAXXCrsljsr6TRzjslJ60+
-G7S4V+bjnh/QSRMyuoViwIChYXNfzWC/hkldHwbTMAoElQcp0dz2ec+SEdwYV7qT
-tgIM/VK20JDBPtRYrTqAANIQhygLWjgx5CFA43SgY5cRTXrIgGr5uM6jtPLikxW0
-aafpUS0qRmy1/ZLOZGGlxAY=
------END PRIVATE KEY-----`
-};
+
 
 // ═══════════════════════════════════════════════════════════
 //  REGION DATA
@@ -741,7 +707,6 @@ const YEARS = [2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,
 
 // Weather cache
 let WX = {};
-let eeToken = null;
 let currentLayerKey = 'ndvi';
 let tlLayerKey = 'ndvi';
 let mapPlayInterval = null, fullPlayInterval = null, anPlayInterval = null;
@@ -749,65 +714,7 @@ let mapIsPlaying = false, fullIsPlaying = false, anIsPlaying = false;
 let currentMapYear = 2024;
 let tlRegionIdx = 0;
 
-// ═══════════════════════════════════════════════════════════
-//  GEE JWT AUTH
-// ═══════════════════════════════════════════════════════════
-function b64url(s){return btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
-function b64urlBuf(b){return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
 
-async function eeAuth() {
-  setEEUI('spin','GEE: signing JWT…');
-  try {
-    const now = Math.floor(Date.now()/1000);
-    const hdr = b64url(JSON.stringify({alg:'RS256',typ:'JWT'}));
-    const pay = b64url(JSON.stringify({iss:SA.client_email,scope:'https://www.googleapis.com/auth/earthengine https://www.googleapis.com/auth/cloud-platform',aud:'https://oauth2.googleapis.com/token',exp:now+3600,iat:now}));
-    const signing = `${hdr}.${pay}`;
-    const pem = SA.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\n/g,'');
-    const der = Uint8Array.from(atob(pem),c=>c.charCodeAt(0));
-    const key = await crypto.subtle.importKey('pkcs8',der.buffer,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
-    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(signing));
-    const jwt = `${signing}.${b64urlBuf(sig)}`;
-    setEEUI('spin','GEE: exchanging token…');
-    const res = await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`});
-    const data = await res.json();
-    if(!data.access_token) throw new Error(data.error_description||'Token exchange failed');
-    eeToken = data.access_token;
-    setEEUI('ok','GEE: authenticated ✓');
-    document.getElementById('s-years').textContent = YEARS.length;
-    showEEBanner('success');
-    document.getElementById('ee-map-dot').style.cssText='width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);display:inline-block';
-    document.getElementById('ee-map-status').textContent='Earth Engine ✓';
-    document.getElementById('ee-map-detail').textContent=`${SA.client_email.slice(0,28)}…`;
-    loadEEMapLayer(currentLayerKey, currentMapYear);
-  } catch(e) {
-    setEEUI('err','GEE: CORS fallback (NASA GIBS)');
-    showEEBanner('fallback', e.message);
-    document.getElementById('ee-map-dot').style.cssText='width:7px;height:7px;border-radius:50%;background:var(--yellow);display:inline-block';
-    document.getElementById('ee-map-status').textContent='NASA GIBS fallback';
-    document.getElementById('ee-map-detail').textContent='EE CORS policy — tiles still live';
-    document.getElementById('s-years').textContent = YEARS.length;
-    loadGIBSLayer(currentLayerKey, currentMapYear);
-    initTLMap();
-  }
-}
-
-function setEEUI(state, txt) {
-  document.getElementById('ee-dot').className = 'ee-dot ' + state;
-  document.getElementById('ee-txt').textContent = txt;
-}
-
-function showEEBanner(state, msg) {
-  const b = document.getElementById('ee-banner');
-  const m = document.getElementById('ee-banner-msg');
-  document.getElementById('ee-banner-time').textContent = new Date().toISOString().replace('T',' ').slice(0,19)+' UTC';
-  if(state==='success') {
-    b.style.cssText+='border-color:rgba(0,208,132,.3);background:rgba(0,208,132,.04)';
-    m.innerHTML='✅ <b>Google Earth Engine authenticated</b> via service account JWT. Live NDVI tiles loaded — <b>'+YEARS.length+' years</b> of timelapse ready.';
-  } else {
-    b.style.cssText+='border-color:rgba(245,197,24,.3);background:rgba(245,197,24,.04)';
-    m.innerHTML='⚠️ EE OAuth blocked by browser CORS (expected in static HTML). Using <b>NASA GIBS live tiles</b> as fallback — all '+YEARS.length+' timelapse years still work. <span style="color:var(--hint);font-size:.9em">Deploy to Cloud Run for full EE REST access.</span>';
-  }
-}
 
 // ═══════════════════════════════════════════════════════════
 //  MAP SETUP (Leaflet)
@@ -875,9 +782,56 @@ function loadGIBSLayer(key, year) {
 }
 
 function loadEEMapLayer(key, year) {
-  // If we have EE token, we'd call EE REST here
-  // For now use GIBS with year parameter
-  loadGIBSLayer(key, year);
+  // Try to load from backend API (authenticated GEE)
+  const layerMap = {
+    'ndvi': '/gee/ndvi/',
+    'lst': '/gee/lst/',
+    'evi': '/gee/evi/'
+  };
+  
+  if (!layerMap[key]) {
+    // Layer not supported by EE, use GIBS
+    loadGIBSLayer(key, year);
+    return;
+  }
+
+  fetch(layerMap[key] + year)
+    .then(res => {
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      return res.json();
+    })
+    .then(data => {
+      // Successfully got EE tile URL from backend
+      if (activeOverlay) {
+        try { map.removeLayer(activeOverlay); } catch(e) {}
+        activeOverlay = null;
+      }
+      activeOverlay = L.tileLayer(data.url, {
+        attribution: 'Google Earth Engine',
+        maxZoom: 18,
+        opacity: 0.85
+      });
+      activeOverlay.addTo(map);
+      updateLegend(key);
+      document.getElementById('ee-year-info').textContent = `${key.toUpperCase()} (EE) · ${year}`;
+      document.getElementById('top-year').textContent = year;
+      document.getElementById('tl-tile-credit') && (document.getElementById('tl-tile-credit').textContent = `Google Earth Engine · ${data.layer}`);
+      document.getElementById('ee-map-status').textContent = '✓ GEE Authenticated';
+      document.getElementById('ee-map-dot').style.background = 'var(--green)';
+      document.getElementById('ee-banner-icon').textContent = '✅';
+      document.getElementById('ee-banner-msg').innerHTML = '✅ <b style="color:var(--fg)">Google Earth Engine</b> authenticated via backend API · Live tiles loaded';
+      document.getElementById('scan-lbl').textContent = '✅ Live';
+    })
+    .catch(err => {
+      // Fall back to NASA GIBS if EE fails
+      console.warn('GEE fetch failed, using NASA GIBS:', err);
+      loadGIBSLayer(key, year);
+      document.getElementById('ee-map-status').textContent = 'NASA GIBS fallback';
+      document.getElementById('ee-map-dot').style.background = 'var(--yellow)';
+      document.getElementById('ee-banner-icon').textContent = '⚠️';
+      document.getElementById('ee-banner-msg').innerHTML = '⚠️ Backend EE unavailable · Using <b style="color:var(--fg)">NASA GIBS</b> tiles (same data, no auth required)';
+      document.getElementById('scan-lbl').textContent = '⚠️ GIBS';
+    });
 }
 
 function updateLegend(key) {
@@ -1017,17 +971,70 @@ function initTLMap() {
 }
 
 function loadEEOnTLMap(key, year) {
-  if(!tlMapRef) return;
-  if(tlActiveOverlay){try{tlMapRef.removeLayer(tlActiveOverlay)}catch(e){}tlActiveOverlay=null;}
-  const cfg=LAYER_CFG[key];
-  if(!cfg.gibs)return;
-  const dateStr=`${year}-07-01`;
-  tlActiveOverlay=L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi',{
-    layers:cfg.gibs,format:'image/png',transparent:true,attribution:'NASA GIBS',opacity:.7,
-    crs:L.CRS.EPSG4326,time:dateStr
-  });
-  tlActiveOverlay.addTo(tlMapRef);
-  document.getElementById('tl-tile-credit').textContent=`NASA GIBS · ${cfg.ds} · ${year}`;
+  if (!tlMapRef) return;
+  
+  // Try to load from backend API (authenticated GEE)
+  const layerMap = {
+    'ndvi': '/gee/ndvi/',
+    'lst': '/gee/lst/',
+    'evi': '/gee/evi/'
+  };
+  
+  if (tlActiveOverlay) {
+    try { tlMapRef.removeLayer(tlActiveOverlay); } catch(e) {}
+    tlActiveOverlay = null;
+  }
+  
+  const cfg = LAYER_CFG[key];
+  if (!cfg.gibs) return;
+
+  // Try EE first
+  if (layerMap[key]) {
+    fetch(layerMap[key] + year)
+      .then(res => {
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        tlActiveOverlay = L.tileLayer(data.url, {
+          attribution: 'Google Earth Engine',
+          maxZoom: 18,
+          opacity: 0.7
+        });
+        tlActiveOverlay.addTo(tlMapRef);
+        document.getElementById('tl-tile-credit').textContent = `Google Earth Engine · ${data.layer}`;
+      })
+      .catch(err => {
+        // Fall back to NASA GIBS
+        console.warn('TL GEE fetch failed:', err);
+        const dateStr = `${year}-07-01`;
+        tlActiveOverlay = L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi', {
+          layers: cfg.gibs,
+          format: 'image/png',
+          transparent: true,
+          attribution: 'NASA GIBS',
+          opacity: 0.7,
+          crs: L.CRS.EPSG4326,
+          time: dateStr
+        });
+        tlActiveOverlay.addTo(tlMapRef);
+        document.getElementById('tl-tile-credit').textContent = `NASA GIBS · ${cfg.ds} · ${year}`;
+      });
+  } else {
+    // Layer doesn't have GIBS fallback
+    const dateStr = `${year}-07-01`;
+    tlActiveOverlay = L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi', {
+      layers: cfg.gibs,
+      format: 'image/png',
+      transparent: true,
+      attribution: 'NASA GIBS',
+      opacity: 0.7,
+      crs: L.CRS.EPSG4326,
+      time: dateStr
+    });
+    tlActiveOverlay.addTo(tlMapRef);
+    document.getElementById('tl-tile-credit').textContent = `NASA GIBS · ${cfg.ds} · ${year}`;
+  }
 }
 
 function setTLRegion() {
@@ -1457,12 +1464,13 @@ function exportWx(){const d={exported_at:new Date().toISOString(),source:'Open-M
 // Build year labels for overview map
 buildYearLabels('tl-year-labels');
 
-// Start EE auth
-eeAuth();
-
-// Load initial GIBS layer
+// Load initial GIBS layer as fallback
 loadGIBSLayer('ndvi', 2024);
 updateLegend('ndvi');
+
+// Try to load EE authenticated layer from backend
+loadEEMapLayer('ndvi', 2024);
+initTLMap();
 </script>
 </body>
 </html>

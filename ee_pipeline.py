@@ -12,6 +12,7 @@ Earth Engine free signup: https://earthengine.google.com/signup/
 
 import argparse
 import json
+import os
 from datetime import datetime, timedelta
 
 
@@ -43,21 +44,44 @@ REGIONS = {
 
 # ─── EARTH ENGINE FUNCTIONS ─────────────────────────────────────────────────────
 
-def authenticate():
+def authenticate(project: str | None = None, auth_mode: str | None = None):
     """Run once to authenticate with Earth Engine."""
     import ee
-    ee.Authenticate()
+    kwargs = {}
+    if auth_mode:
+        kwargs["auth_mode"] = auth_mode
+    if project:
+        kwargs["project"] = project
+    ee.Authenticate(**kwargs)
     print("✅ Authentication complete.")
 
 
-def initialize(project: str = "silent-disaster"):
-    """Initialize Earth Engine with your Cloud project."""
+def initialize(project: str | None = None):
+    """
+    Initialize Earth Engine with your Cloud project.
+
+    Project resolution order:
+      1) explicit --project value
+      2) EARTHENGINE_PROJECT environment variable
+      3) GOOGLE_CLOUD_PROJECT environment variable
+    """
     import ee
-    ee.Initialize(project=project)
+    resolved_project = (
+        project
+        or os.environ.get("EARTHENGINE_PROJECT")
+        or os.environ.get("GOOGLE_CLOUD_PROJECT")
+    )
+    if not resolved_project:
+        raise RuntimeError(
+            "No Earth Engine project configured. Pass --project, or set "
+            "EARTHENGINE_PROJECT / GOOGLE_CLOUD_PROJECT."
+        )
+    ee.Initialize(project=resolved_project)
+    return resolved_project
 
 
 def fetch_ndvi_timeseries(region_key: str, start_year: int = 2015,
-                           end_year: int = 2024, project: str = "silent-disaster"):
+                           end_year: int = 2024, project: str | None = None):
     """
     Fetch monthly MODIS NDVI anomaly time series for a region.
 
@@ -67,13 +91,13 @@ def fetch_ndvi_timeseries(region_key: str, start_year: int = 2015,
     Baseline: 2010–2014 mean per calendar month.
     """
     import ee
-    initialize(project)
+    resolved_project = initialize(project)
 
     region = REGIONS[region_key]
     geom   = ee.Geometry.Rectangle(region["bbox"])
 
     collection = (
-        ee.ImageCollection("MODIS/006/MOD13Q1")
+        ee.ImageCollection("MODIS/061/MOD13Q1")
         .select("NDVI")
         .filterBounds(geom)
     )
@@ -140,6 +164,12 @@ def fetch_ndvi_timeseries(region_key: str, start_year: int = 2015,
             current = datetime(current.year + 1, 1, 1)
         else:
             current = datetime(current.year, current.month + 1, 1)
+
+    if not results:
+        raise RuntimeError(
+            "Earth Engine query returned no data. Verify region bounds, date range, "
+            f"and project permissions ({resolved_project})."
+        )
 
     return results
 
@@ -209,7 +239,11 @@ if __name__ == "__main__":
                         choices=list(REGIONS.keys()))
     parser.add_argument("--start",         type=int, default=2015)
     parser.add_argument("--end",           type=int, default=2024)
-    parser.add_argument("--project",       default="silent-disaster")
+    parser.add_argument("--project",       default=None,
+                        help="Google Cloud project linked to Earth Engine")
+    parser.add_argument("--auth-mode",     default=None,
+                        choices=["localhost", "notebook", "gcloud", "appdefault"],
+                        help="Authentication flow for ee.Authenticate")
     parser.add_argument("--authenticate",  action="store_true",
                         help="Run Earth Engine authentication (first time only)")
     parser.add_argument("--demo",          action="store_true",
@@ -217,12 +251,22 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.authenticate:
-        authenticate()
+        authenticate(project=args.project, auth_mode=args.auth_mode)
     elif args.demo:
         print(f"🔬 Demo mode — {REGIONS[args.region]['name']}")
         results = demo_fetch(args.region, args.start, args.end)
         save_results(results, args.region)
     else:
         print(f"🛰️  Fetching real NDVI — {REGIONS[args.region]['name']}")
-        results = fetch_ndvi_timeseries(args.region, args.start, args.end, args.project)
-        save_results(results, args.region)
+        try:
+            results = fetch_ndvi_timeseries(args.region, args.start, args.end, args.project)
+            save_results(results, args.region)
+        except Exception as exc:
+            print("❌ Earth Engine connection failed.")
+            print(f"   Reason: {exc}")
+            print("\nFix checklist:")
+            print("  1) Authenticate once: python ee_pipeline.py --authenticate --auth-mode localhost")
+            print("  2) Provide a valid project: python ee_pipeline.py --project <your-gcp-project>")
+            print("  3) Ensure Earth Engine API is enabled for that project")
+            print("  4) Ensure your account is approved for Earth Engine")
+            raise SystemExit(1)
